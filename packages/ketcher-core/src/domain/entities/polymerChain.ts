@@ -76,11 +76,19 @@ class PartBuilder {
   }
 }
 
-function getMolecules(struct: Struct): number[][] {
+/** The atoms of each molecule. */
+export function getMolecules(struct: Struct): number[][] {
   const neighbors = new Map<number, number[]>();
+  // A haptic bond can end at a group of atoms.
+  const getAtomIds = (endId: number) =>
+    struct.atoms.has(endId)
+      ? [endId]
+      : (struct.attachmentGroups.get(endId)?.atomIds ?? []);
   struct.bonds.forEach(({ begin, end }) => {
-    neighbors.set(begin, [...(neighbors.get(begin) ?? []), end]);
-    neighbors.set(end, [...(neighbors.get(end) ?? []), begin]);
+    const ends = [...getAtomIds(begin), ...getAtomIds(end)];
+    ends.forEach((atomId) =>
+      neighbors.set(atomId, [...(neighbors.get(atomId) ?? []), ...ends]),
+    );
   });
 
   const seen = new Set<number>();

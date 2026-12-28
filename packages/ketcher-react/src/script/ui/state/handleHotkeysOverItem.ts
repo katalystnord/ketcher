@@ -5,6 +5,8 @@ import {
   fromBondAddition,
   fromBondsAttributes,
   fromFragmentDeletion,
+  fromTemplateOnAtom,
+  fromTwoMethylsAddition,
   FunctionalGroup,
   Atom,
   Action,
@@ -29,6 +31,16 @@ import {
 import SGroupTool from '../../editor/tool/sgroup';
 import { deleteFunctionalGroups } from '../../editor/tool/helper/deleteFunctionalGroups';
 import TemplateTool from '../../editor/tool/template';
+import {
+  createInternalTemplate,
+  fromTemplateFusedToBond,
+  getBondFlipSign,
+} from '../../editor/tool/template.helpers';
+import type { TemplateToolInput } from '../../editor/tool/template.types';
+import {
+  getTypedLabelAction,
+  type TypedLabel,
+} from '../../editor/tool/helper/typedLabel';
 import { dispatchMonomerOrGroupDialog } from '../../editor/tool/monomerDialog.helpers';
 import { runDeleteWithAttachmentGroupSplitConfirm } from '../../editor/utils/attachmentGroupSplit';
 
@@ -281,6 +293,7 @@ function getToolHandler(itemType: string, toolName = '') {
     atoms: {
       atom: (props: HandlersProps) => handleAtomTool(props),
       bond: (props: HandlersProps) => handleBondTool(props),
+      template: (props: HandlersProps) => handleTemplateOnAtom(props),
       charge: (props: HandlersProps) => handleChargeTool(props),
       rgroupatom: (props: HandlersProps) => handleRGroupAtomTool(props),
       sgroup: ({ editor, hoveredItemId }: HandlersProps) => {
@@ -291,6 +304,7 @@ function getToolHandler(itemType: string, toolName = '') {
     },
     bonds: {
       bond: (props: HandlersProps) => handleBondTypeChangeTool(props),
+      template: (props: HandlersProps) => handleTemplateOnBond(props),
     },
     sgroups: {
       atom: (props: HandlersProps) => handleSgroupsTool(props),
@@ -351,6 +365,90 @@ function handleBondTool({ hoveredItemId, newAction, editor }: HandlersProps) {
     { label: 'C' },
   )[0];
   editor.update(newBond);
+}
+
+// A ring hangs on the atom, where a click makes the atom part of it.
+function handleTemplateOnAtom({
+  hoveredItemId,
+  newAction,
+  editor,
+}: HandlersProps) {
+  const [action] = fromTemplateOnAtom(
+    editor.render.ctab,
+    createInternalTemplate(newAction.opts as TemplateToolInput),
+    hoveredItemId,
+    null,
+    true,
+  );
+  editor.update(action);
+}
+
+function handleTemplateOnBond({
+  hoveredItemId,
+  newAction,
+  editor,
+}: HandlersProps) {
+  const struct = editor.render.ctab.molecule;
+  const bond = struct.bonds.get(hoveredItemId);
+  if (!bond) return;
+
+  const template = createInternalTemplate(newAction.opts as TemplateToolInput);
+  const shouldFlip = getBondFlipSign(struct, bond) * template.sign > 0;
+  editor.update(
+    fromTemplateFusedToBond(editor, template, hoveredItemId, shouldFlip),
+  );
+}
+
+export async function growTwoMethyls(editor: Editor, dispatch: Dispatch) {
+  const hoveredItemId = [...editor.render.ctab.atoms].find(
+    ([, atom]) => atom.hover,
+  )?.[0];
+  if (hoveredItemId === undefined) return;
+
+  const props = { hoveredItemId, newAction: {}, editor, dispatch };
+  if (await isChangingFunctionalGroup(props, 'atoms')) {
+    editor.update(fromTwoMethylsAddition(editor.render.ctab, hoveredItemId));
+  }
+}
+
+/** Type what an atom, or a contracted group, is. */
+export async function handleTypedLabel({
+  hoveredItem,
+  editor,
+  dispatch,
+}: Omit<HandleHotkeyOverItemProps, 'newAction'>) {
+  const struct = editor.render.ctab.molecule;
+  const { atoms: atomId, functionalGroups, sgroups } = hoveredItem;
+  const groupId = functionalGroups ?? sgroups;
+  const group =
+    groupId !== undefined &&
+    FunctionalGroup.isContractedFunctionalGroup(
+      groupId,
+      struct.functionalGroups,
+    )
+      ? struct.sgroups.get(groupId)
+      : undefined;
+  const targetId = group ? group.getContractedPosition(struct).atomId : atomId;
+  const atom = struct.atoms.get(targetId);
+  if (!atom) return;
+
+  const props = { hoveredItemId: targetId, newAction: {}, editor, dispatch };
+  if (!group && !(await isChangingFunctionalGroup(props, 'atoms'))) return;
+
+  try {
+    const label = await openDialog(dispatch, 'labelEdit', {
+      ...atom,
+      ...(group && { letter: group.data.name }),
+    });
+    editor.update(
+      getTypedLabelAction(editor, label as TypedLabel, {
+        atomId: targetId,
+        contractedGroupId: group?.id,
+      }),
+    );
+  } catch (error) {
+    KetcherLogger.error('handleHotkeysOverItem.ts::handleTypedLabel', error);
+  } // w/o changes
 }
 
 function handleBondTypeChangeTool({

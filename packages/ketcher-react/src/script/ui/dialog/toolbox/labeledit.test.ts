@@ -1,4 +1,5 @@
-import { serialize, deserialize } from './labeledit';
+import { Struct } from 'ketcher-core';
+import { serialize, deserialize, readLabel } from './labeledit';
 
 describe('serialize', () => {
   it('should serialize a simple label', () => {
@@ -149,5 +150,42 @@ describe('deserialize', () => {
       isotope: null,
       radical: 0,
     });
+  });
+});
+
+describe('readLabel', () => {
+  const groups = ['Ph', 'Boc', 'Ac', 'CN', 'CO2H'].map((name) => {
+    const struct = new Struct();
+    struct.name = name;
+    return struct;
+  });
+  const read = (value: string, hasBonds = true) => {
+    const label = readLabel(value, groups, hasBonds);
+    if (!label) return null;
+    return 'group' in label ? `group ${label.group.name}` : serialize(label);
+  };
+
+  it.each([
+    ['n', 'N'],
+    ['Fe3+', 'Fe3+'],
+    ['OH', 'O'],
+    ['NH', 'N'],
+    ['NH3+', 'N+'],
+    ['Th', 'Th'],
+    ['H', 'H'],
+    ['Hg', 'Hg'],
+    ['ph', 'group Ph'],
+    ['boc', 'group Boc'],
+    ['CN', 'group CN'],
+    ['CO2H', 'group CO2H'],
+    ['Zz', null],
+    ['', null],
+  ])('should read %s', (value, expected) => {
+    expect(read(value)).toBe(expected);
+  });
+
+  it('should read a name of both by whether the atom has bonds', () => {
+    expect(read('Ac', true)).toBe('group Ac');
+    expect(read('Ac', false)).toBe('Ac');
   });
 });
