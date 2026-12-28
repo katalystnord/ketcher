@@ -14,9 +14,10 @@
  * limitations under the License.
  ***************************************************************************/
 
-import { FormulaInput, FrozenInput } from './components';
+import { FormulaInput, FrozenInput, PolymerValues } from './components';
+import { getPolymerChains, type Struct } from 'ketcher-core';
 
-import { type ReactElement, useEffect, useMemo } from 'react';
+import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import type { Action } from 'redux';
 import { useTranslation } from 'react-i18next';
 import { connect } from 'react-redux';
@@ -53,6 +54,7 @@ interface AnalyseDialogProps extends DialogParams {
   values: AnalyseValues | null;
   round: RoundSettings;
   loading: boolean;
+  getStruct: () => Struct;
 }
 
 interface AnalyseDialogCallProps {
@@ -152,14 +154,19 @@ function renderInputComponent(
   );
 }
 
-function AnalyseDialog({
+type MoleculeValuesProps = Pick<
+  Props,
+  'values' | 'round' | 'loading' | 'onAnalyse' | 'onChangeRound'
+>;
+
+/** What Indigo calculates. */
+function MoleculeValues({
   values,
   round,
   loading,
   onAnalyse,
   onChangeRound,
-  ...props
-}: Props) {
+}: Readonly<MoleculeValuesProps>) {
   const { t } = useTranslation(['common', 'dialogs']);
   useEffect(() => {
     onAnalyse();
@@ -174,6 +181,53 @@ function AnalyseDialog({
   );
 
   return (
+    <ul>
+      {analyseItems.map((item) => (
+        <li
+          key={item.key}
+          className={classes.contentWrapper}
+          data-testid={item.name + '-wrapper'}
+        >
+          <div className={classes.inputWrapper}>
+            <label>{t(`dialogs:${item.nameKey}`)}:</label>
+            {renderInputComponent(item, values, loading, round)}
+          </div>
+          {item.withSelector && item.round ? (
+            <div className={classes.selectWrapper}>
+              <span>{t('dialogs:process.analyse.decimalPlaces')}</span>
+              <Select
+                options={selectOptions}
+                value={round[item.round]}
+                onChange={(val) => {
+                  if (item.round) {
+                    onChangeRound(item.round, val);
+                  }
+                }}
+                className={classes.select}
+                data-testid={item.name + '-select'}
+              />
+            </div>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AnalyseDialog({
+  values,
+  round,
+  loading,
+  onAnalyse,
+  onChangeRound,
+  getStruct,
+  ...props
+}: Props) {
+  const { t } = useTranslation(['common', 'dialogs']);
+  // What is drawn does not change while the dialog is open.
+  const [polymerChains] = useState(() => getPolymerChains(getStruct()));
+
+  return (
     <Dialog
       title={t('dialogs:process.analyse.dialogTitle')}
       className={classes.analyse}
@@ -184,36 +238,20 @@ function AnalyseDialog({
       buttonsNameMap={{ OK: t('common:button.close') }}
       params={props}
     >
-      <ul>
-        {analyseItems.map((item) => (
-          <li
-            key={item.key}
-            className={classes.contentWrapper}
-            data-testid={item.name + '-wrapper'}
-          >
-            <div className={classes.inputWrapper}>
-              <label>{t(`dialogs:${item.nameKey}`)}:</label>
-              {renderInputComponent(item, values, loading, round)}
-            </div>
-            {item.withSelector && item.round ? (
-              <div className={classes.selectWrapper}>
-                <span>{t('dialogs:process.analyse.decimalPlaces')}</span>
-                <Select
-                  options={selectOptions}
-                  value={round[item.round]}
-                  onChange={(val) => {
-                    if (item.round) {
-                      onChangeRound(item.round, val);
-                    }
-                  }}
-                  className={classes.select}
-                  data-testid={item.name + '-select'}
-                />
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ul>
+      {polymerChains.length > 0 ? (
+        <PolymerValues
+          chains={polymerChains}
+          decimalPlaces={Number(round.roundWeight)}
+        />
+      ) : (
+        <MoleculeValues
+          values={values}
+          round={round}
+          loading={loading}
+          onAnalyse={onAnalyse}
+          onChangeRound={onChangeRound}
+        />
+      )}
     </Dialog>
   );
 }
@@ -221,6 +259,10 @@ function AnalyseDialog({
 const mapStateToProps = (state: StoreState) => ({
   values: state.options.analyse.values,
   loading: state.options.analyse.loading,
+  getStruct: () => {
+    const { editor } = state;
+    return editor.selection() ? editor.structSelected() : editor.struct();
+  },
   round: {
     roundWeight: state.options.analyse.roundWeight,
     roundMass: state.options.analyse.roundMass,
