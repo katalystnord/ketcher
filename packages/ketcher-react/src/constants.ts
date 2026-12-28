@@ -56,3 +56,64 @@ export const ACS_STYLE_DEFAULT_SETTINGS = {
   hashSpacing: 2.5,
   hashSpacingUnit: 'pt',
 };
+
+interface JournalMeasures {
+  labelSize: number;
+  marginWidth: number;
+  bondLength: number;
+  // Percentage of the bond length
+  bondSpacing: number;
+  lineWidth: number;
+  boldWidth: number;
+  hashSpacing: number;
+}
+
+const createJournalStyle = (measures: JournalMeasures) => ({
+  ...ACS_STYLE_DEFAULT_SETTINGS,
+  fontsz: measures.labelSize,
+  fontszsub: measures.labelSize,
+  reactionComponentMarginSize: measures.marginWidth,
+  bondLength: measures.bondLength,
+  bondSpacing: measures.bondSpacing,
+  bondThickness: measures.lineWidth,
+  stereoBondWidth: measures.boldWidth,
+  hashSpacing: measures.hashSpacing,
+});
+
+/**
+Drawing settings of journals, in points. ACS is Ketcher's own. The others are
+those of the ChemDraw 17.1 user guide, "Document Settings"; for RSC, the label
+size is that of the current author guidelines on rsc.org.
+*/
+export const JOURNAL_STYLES = {
+  ACS: ACS_STYLE_DEFAULT_SETTINGS,
+  RSC: createJournalStyle({
+    labelSize: 7,
+    marginWidth: 1.25,
+    bondLength: 12.2,
+    bondSpacing: 20,
+    lineWidth: 0.5,
+    boldWidth: 1.6,
+    hashSpacing: 1.76,
+  }),
+  Wiley: createJournalStyle({
+    labelSize: 12,
+    marginWidth: 2,
+    bondLength: 17,
+    bondSpacing: 18,
+    lineWidth: 0.75,
+    boldWidth: 2.6,
+    hashSpacing: 2.6,
+  }),
+  Thieme: createJournalStyle({
+    labelSize: 10,
+    marginWidth: 1.3,
+    bondLength: 17,
+    bondSpacing: 18,
+    lineWidth: 0.8,
+    boldWidth: 2,
+    hashSpacing: 2.5,
+  }),
+};
+
+export type JournalStyle = keyof typeof JOURNAL_STYLES;

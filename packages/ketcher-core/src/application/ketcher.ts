@@ -838,6 +838,11 @@ export class Ketcher {
         break;
       }
 
+      case 'pdf': {
+        meta = 'application/pdf';
+        break;
+      }
+
       case 'png':
       default: {
         meta = 'image/png';
@@ -848,7 +853,11 @@ export class Ketcher {
     const base64 = await this.structService.generateImageAsBase64(data, {
       ...serverSettings,
       ...imageOptions,
-      outputFormat: outputFormat === 'svg' ? 'svg' : 'png',
+      // A PDF is measured in points, so this gives it its size on paper.
+      ...(outputFormat === 'pdf' && { 'image-resolution': '72' }),
+      outputFormat: ['svg', 'pdf'].includes(outputFormat)
+        ? outputFormat
+        : 'png',
     });
     const byteCharacters = atob(base64);
     const byteNumbers = new Array(byteCharacters.length);

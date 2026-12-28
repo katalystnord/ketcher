@@ -17,11 +17,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Icon } from 'components';
+import { JOURNAL_STYLES, type JournalStyle } from 'src/constants';
 import classes from './SettingsPanel.module.less';
+
+const otherStyles = (Object.keys(JOURNAL_STYLES) as JournalStyle[]).filter(
+  (style) => style !== 'ACS',
+);
 
 export interface ManageSettingsMenuProps {
   onResetToDefault: () => void;
   onResetToACS: () => void;
+  // Without this, ACS is the only journal style in the menu
+  onResetToJournalStyle?: (style: JournalStyle) => void;
   onSave: () => void;
   onLoad: () => void;
 }
@@ -29,6 +36,7 @@ export interface ManageSettingsMenuProps {
 const ManageSettingsMenu = ({
   onResetToDefault,
   onResetToACS,
+  onResetToJournalStyle,
   onSave,
   onLoad,
 }: ManageSettingsMenuProps) => {
@@ -103,6 +111,21 @@ const ManageSettingsMenu = ({
                 >
                   {t('meta.settings.resetToACS')}
                 </button>
+                {onResetToJournalStyle &&
+                  otherStyles.map((style) => (
+                    <button
+                      key={style}
+                      type="button"
+                      className={classes.menuItem}
+                      onClick={() => {
+                        onResetToJournalStyle(style);
+                        closeAll();
+                      }}
+                      data-testid={`reset-to-${style.toLowerCase()}-button`}
+                    >
+                      {style}
+                    </button>
+                  ))}
               </div>
             )}
           </div>

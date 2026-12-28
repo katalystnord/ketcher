@@ -43,7 +43,8 @@ import { getSelectOptionsFromSchema } from '../../../../../utils';
 import { saveSettings } from '../../../../../state/options';
 import settingsSchema from '../../../../../data/schema/options-schema';
 import {
-  ACS_STYLE_DEFAULT_SETTINGS,
+  JOURNAL_STYLES,
+  type JournalStyle,
   KETCHER_ROOT_NODE_CSS_SELECTOR,
 } from 'src/constants';
 import { onAction } from 'src/script/ui/state/shared';
@@ -68,7 +69,7 @@ interface SettingsProps extends BaseProps {
 interface SettingsCallProps extends BaseCallProps {
   onOpenFile: (content: File | FileContent) => void;
   onReset: () => void;
-  onACSStyle: (result) => void;
+  onJournalStyle: (result) => void;
 }
 
 type SettingsOwnProps = Pick<SettingsProps, 'ketcherId'> &
@@ -405,10 +406,10 @@ const SettingsDialog = (props: Props) => {
     ),
   };
 
-  const onACSStyle = () => {
-    prop.onACSStyle({
+  const onJournalStyle = (style: JournalStyle) => {
+    prop.onJournalStyle({
       ...formState.result,
-      ...ACS_STYLE_DEFAULT_SETTINGS,
+      ...JOURNAL_STYLES[style],
     });
   };
 
@@ -465,7 +466,8 @@ const SettingsDialog = (props: Props) => {
       footerLeft={
         <ManageSettingsMenu
           onResetToDefault={onReset}
-          onResetToACS={onACSStyle}
+          onResetToACS={() => onJournalStyle('ACS')}
+          onResetToJournalStyle={onJournalStyle}
           onSave={handleSave}
           onLoad={handleLoad}
         />
@@ -518,7 +520,7 @@ const mapDispatchToProps = (dispatch, ownProps: SettingsOwnProps) => ({
       );
     }
   },
-  onACSStyle: (result) => {
+  onJournalStyle: (result) => {
     dispatch(updateFormState({ result }));
   },
 });
