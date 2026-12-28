@@ -509,6 +509,27 @@
           "type": {
             "type": "string",
             "enum": ["GEN", "MUL", "SRU", "SUP", "DAT", "queryComponent", "COP"]
+          },
+          "brackets": {
+            "type": "object",
+            "properties": {
+              "opening": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  }
+                }
+              },
+              "closing": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
           }
         },
         "if": {

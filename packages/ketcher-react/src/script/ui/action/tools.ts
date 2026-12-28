@@ -131,6 +131,28 @@ const toolActions: Record<string, ToolActionEntry> = {
     disabled: (editor) => editor.isMonomerCreationWizardActive,
     hidden: (options) => isHidden(options, 'sgroup'),
   },
+  'repeating-units': {
+    disabled: (editor) => editor.isMonomerCreationWizardActive,
+    hidden: (options) => isHidden(options, 'repeating-units'),
+  },
+  'repeating-unit-parenthetic': {
+    title: 'toolbar:tools.repeatingUnitParentheses',
+    action: { tool: 'repeatingunit', opts: 'parenthetic' },
+    disabled: (editor) => editor.isMonomerCreationWizardActive,
+    hidden: (options) => isHidden(options, 'repeating-unit-parenthetic'),
+  },
+  'repeating-unit-square': {
+    title: 'toolbar:tools.repeatingUnitSquare',
+    action: { tool: 'repeatingunit', opts: 'square' },
+    disabled: (editor) => editor.isMonomerCreationWizardActive,
+    hidden: (options) => isHidden(options, 'repeating-unit-square'),
+  },
+  'repeating-unit-curly': {
+    title: 'toolbar:tools.repeatingUnitCurly',
+    action: { tool: 'repeatingunit', opts: 'curly' },
+    disabled: (editor) => editor.isMonomerCreationWizardActive,
+    hidden: (options) => isHidden(options, 'repeating-unit-curly'),
+  },
   arrows: {
     disabled: (editor) => editor.isMonomerCreationWizardActive,
     hidden: (options) => isHidden(options, 'arrows'),

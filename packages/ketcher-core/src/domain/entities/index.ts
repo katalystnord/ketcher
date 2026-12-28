@@ -29,6 +29,7 @@ export * from './rgroupAttachmentPoint';
 export * from './rxnArrow';
 export * from './rxnPlus';
 export * from './sgroup';
+export * from './repeatingUnit';
 export * from './sgroupForest';
 export * from './simpleObject';
 export * from './struct';

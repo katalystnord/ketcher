@@ -8,7 +8,13 @@ import {
 } from 'application/render/renderers/constants';
 import { Scale } from 'domain/helpers';
 import { Box2Abs } from 'domain/entities/box2Abs';
-import { SGroup, Vec2 } from 'domain/entities';
+import {
+  getBracketShape,
+  getUnitBrackets,
+  SGroup,
+  Vec2,
+} from 'domain/entities';
+import { getBracketPath } from 'application/render/bracketPath';
 import type { SGroupDrawingEntity } from 'domain/entities/SGroupDrawingEntity';
 import { SgContexts } from 'application/editor/shared/constants';
 import type { AtomRenderer } from 'application/render/renderers/AtomRenderer';
@@ -24,6 +30,7 @@ const BORDER_EXT = new Vec2(0.05 * 3, 0.05 * 3);
 const DEFAULT_PADDING_VECTOR = new Vec2(0.2, 0.4);
 const COP_PADDING_VECTOR = new Vec2(1.2, 1.2);
 const BRACKET_STROKE = '#a9a9a9';
+const UNIT_BRACKET_STROKE = '#000';
 const FONT_FAMILY = 'Arial';
 // Matches AtomRenderer/BondRenderer label sizing: Math.ceil(1.9 * (macroModeScale / 6)).
 const FONT_SIZE_SCALE_MULTIPLIER = 1.9;
@@ -291,7 +298,16 @@ export class SGroupRenderer extends BaseRenderer {
     bracketBox: Box2Abs,
     { lowerIndexText, upperIndexText, indexAttribute }: DrawBracketsOptions,
   ): void {
-    const brackets = this.getBracketParameters(bracketBox);
+    const shape = getBracketShape(this.sgroup);
+    const unitBrackets = getUnitBrackets(this.struct, this.sgroup);
+    const brackets: BracketParams[] =
+      unitBrackets?.map(({ center, out, height }) => ({
+        center,
+        direction: out.rotateSC(1, 0),
+        angleDirection: out,
+        width: 0,
+        height,
+      })) ?? this.getBracketParameters(bracketBox);
     const rightBracket = brackets.reduce(
       (currentRightBracket, bracket) =>
         this.isMoreRightwardBracket(bracket, currentRightBracket)
@@ -300,7 +316,18 @@ export class SGroupRenderer extends BaseRenderer {
       brackets[0],
     );
 
-    brackets.forEach((bracket) => this.appendBracket(bracket));
+    if (shape && unitBrackets) {
+      unitBrackets.forEach((bracket) =>
+        this.appendBracketPath(
+          getBracketPath(bracket, shape, (position) =>
+            Scale.modelToCanvas(position, this.editorSettings),
+          ),
+          UNIT_BRACKET_STROKE,
+        ),
+      );
+    } else {
+      brackets.forEach((bracket) => this.appendBracket(bracket));
+    }
 
     if (lowerIndexText) {
       this.appendIndex(lowerIndexText, rightBracket, true, indexAttribute);
@@ -379,14 +406,18 @@ export class SGroupRenderer extends BaseRenderer {
     const bracketArc0 = bracketPoint0.addScaled(scaledAngleDirection, -width);
     const bracketArc1 = bracketPoint1.addScaled(scaledAngleDirection, -width);
 
+    this.appendBracketPath(
+      `M${bracketArc0.x},${bracketArc0.y}L${bracketPoint0.x},${bracketPoint0.y}L${bracketPoint1.x},${bracketPoint1.y}L${bracketArc1.x},${bracketArc1.y}`,
+      BRACKET_STROKE,
+    );
+  }
+
+  private appendBracketPath(path: string, stroke: string): void {
     this.rootElement
       ?.append('path')
-      .attr(
-        'd',
-        `M${bracketArc0.x},${bracketArc0.y}L${bracketPoint0.x},${bracketPoint0.y}L${bracketPoint1.x},${bracketPoint1.y}L${bracketArc1.x},${bracketArc1.y}`,
-      )
+      .attr('d', path)
       .attr('fill', 'none')
-      .attr('stroke', BRACKET_STROKE)
+      .attr('stroke', stroke)
       .attr('stroke-width', 1);
   }
 

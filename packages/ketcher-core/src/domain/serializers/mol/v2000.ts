@@ -391,6 +391,17 @@ function shouldStopAfterProcessingMPropertyLine(
       sGroup.applySGroupProp(sGroups, 'connectivity', propertyData);
       break;
     }
+    case 'SBT': {
+      // 1 is for parentheses, 0 for square brackets
+      sGroup.applySGroupProp(sGroups, 'brackets', propertyData, true);
+      for (const sgroup of Object.values(sGroups)) {
+        if (typeof sgroup.data.brackets === 'number') {
+          sgroup.data.brackets =
+            sgroup.data.brackets === 1 ? 'parenthetic' : 'square';
+        }
+      }
+      break;
+    }
     case 'SAL': {
       sGroup.applySGroupArrayProp(sGroups, 'atoms', propertyData, -1);
       break;

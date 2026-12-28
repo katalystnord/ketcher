@@ -18,6 +18,10 @@ import {
   type ReStruct,
   type ImageReferencePositionInfo,
   type RenderOptions,
+  type SGroup,
+  type UnitBracket,
+  getDistanceToBracket,
+  getUnitBrackets,
   Fragment,
   Vec2,
   Scale,
@@ -49,6 +53,7 @@ type FindMapFn = (
 
 const SELECTION_DISTANCE_COEFFICIENT = 0.4;
 const SELECTION_WITHIN_TEXT = 0;
+const BRACKET_DISTANCE = 0.2;
 const SELECTION_DISTANCE_COEFFICIENT_FOR_ATTACHMENT_GROUP = 0.5;
 
 const findMaps: Record<string, FindMapFn> = {
@@ -553,6 +558,29 @@ function findClosestRxnPlus(restruct: ReStruct, pos: Vec2) {
   return ret;
 }
 
+function getDistanceToBrackets(
+  brackets: UnitBracket[],
+  pos: Vec2,
+): number | null {
+  // The middle of a bracket is also the middle of its bond, which goes first.
+  const isAtBond = brackets.some(
+    ({ center }) => Vec2.dist(center, pos) < BRACKET_DISTANCE,
+  );
+  const dist = Math.min(
+    ...brackets.map((bracket) => getDistanceToBracket(bracket, pos)),
+  );
+  return !isAtBond && dist < BRACKET_DISTANCE ? dist : null;
+}
+
+/** Whether this is on the text by the last bracket, such as an n. */
+export function isOnSubscript({ labelArea }: SGroup, { x, y }: Vec2): boolean {
+  if (!labelArea) {
+    return false;
+  }
+  const { p0, p1 } = labelArea;
+  return p0.x < x && x < p1.x && p0.y < y && y < p1.y;
+}
+
 function findClosestSGroup(restruct: ReStruct, pos: Vec2) {
   let ret: number | null = null;
   let minDist = SELECTION_DISTANCE_COEFFICIENT;
@@ -572,6 +600,22 @@ function findClosestSGroup(restruct: ReStruct, pos: Vec2) {
         }
       }
 
+      return;
+    }
+
+    if (sg.type === 'SRU' && isOnSubscript(sg, pos)) {
+      ret = sgid;
+      minDist = 0;
+      return;
+    }
+
+    const brackets = getUnitBrackets(restruct.molecule, sg);
+    if (brackets) {
+      const dist = getDistanceToBrackets(brackets, pos);
+      if (dist !== null && (ret === null || dist < minDist)) {
+        ret = sgid;
+        minDist = dist;
+      }
       return;
     }
 

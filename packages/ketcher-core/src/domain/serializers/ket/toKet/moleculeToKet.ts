@@ -17,6 +17,7 @@
 import type { Atom } from 'domain/entities/atom';
 import type { BaseMonomer } from 'domain/entities/BaseMonomer';
 import type { Bond } from 'domain/entities/bond';
+import { getBracketShape } from 'domain/entities/repeatingUnit';
 import { SGroup } from 'domain/entities/sgroup';
 import type { Struct } from 'domain/entities/struct';
 import type { SGroupAttachmentPoint } from 'domain/entities/sGroupAttachmentPoint';
@@ -255,6 +256,11 @@ function sgroupToKet(struct: Struct, source: SGroup): KetSGroupNode {
     default: {
       break;
     }
+  }
+
+  const type = getBracketShape(source);
+  if (type) {
+    result.brackets = { opening: { type }, closing: { type } };
   }
 
   return result;

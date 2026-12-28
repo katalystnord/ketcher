@@ -112,6 +112,9 @@ import SelectStructureIcon from '../../../assets/icons/files/select-structure.sv
 import SelectLassoIcon from '../../../assets/icons/files/select-lasso.svg';
 import SelectRectangleIcon from '../../../assets/icons/files/select-rectangle.svg';
 import SettingsIcon from '../../../assets/icons/files/settings.svg';
+import RepeatingUnitCurlyIcon from '../../../assets/icons/files/repeating-unit-curly.svg';
+import RepeatingUnitParentheticIcon from '../../../assets/icons/files/repeating-unit-parenthetic.svg';
+import RepeatingUnitSquareIcon from '../../../assets/icons/files/repeating-unit-square.svg';
 import SgroupIcon from '../../../assets/icons/files/sgroup.svg';
 import ShapeEllipseIcon from '../../../assets/icons/files/shape-ellipse.svg';
 import ShapeLineIcon from '../../../assets/icons/files/shape-line.svg';
@@ -420,6 +423,9 @@ export const iconNameToIcon = {
   'select-rectangle': SelectRectangleIcon,
   settings: SettingsIcon,
   sgroup: SgroupIcon,
+  'repeating-unit-parenthetic': RepeatingUnitParentheticIcon,
+  'repeating-unit-square': RepeatingUnitSquareIcon,
+  'repeating-unit-curly': RepeatingUnitCurlyIcon,
   'template-0': Template0Icon,
   'template-1': Template1Icon,
   'template-2': Template2Icon,

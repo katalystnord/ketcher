@@ -21,6 +21,7 @@ import {
   type Struct,
   type CheckResult,
   type LayoutResult,
+  keepBracketShapes,
 } from 'ketcher-core';
 import { appUpdate } from '../options/actions';
 import { setStruct } from '../options';
@@ -196,6 +197,11 @@ export function serverTransform(
 
     void (async () => {
       try {
+        // As Indigo gets it, with the groups in the order of the file
+        const ketSerializer = new KetSerializer();
+        const sentStruct = ketSerializer.deserialize(
+          ketSerializer.serialize(struct ?? state.editor.struct()),
+        );
         const res = await serverCall<LayoutResult>(
           state.editor,
           state.server,
@@ -204,6 +210,7 @@ export function serverTransform(
           struct,
         );
         const loadedStruct = new KetSerializer().deserialize(res.struct);
+        keepBracketShapes(sentStruct, loadedStruct);
 
         await dispatch(
           load(loadedStruct, {

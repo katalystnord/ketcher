@@ -15,6 +15,12 @@
  ***************************************************************************/
 
 import { FunctionalGroup } from 'domain/entities/functionalGroup';
+import {
+  getBracketEnds,
+  getBracketShape,
+  getUnitBrackets,
+  type UnitBracket,
+} from 'domain/entities/repeatingUnit';
 import { SGroup, SUPERATOM_CLASS } from 'domain/entities/sgroup';
 import { MonomerMicromolecule } from 'domain/entities/monomerMicromolecule';
 import { Box2Abs } from 'domain/entities/box2Abs';
@@ -27,6 +33,7 @@ import { LayerMap } from './generalEnumTypes';
 import ReObject from './reobject';
 import { Scale } from 'domain/helpers';
 import draw from '../draw';
+import { getBracketPath } from '../bracketPath';
 import util from '../util';
 import { toFixed } from 'utilities';
 import BracketParams from '../bracket-parameters';
@@ -44,6 +51,8 @@ interface SGroupdrawBracketsOptions {
   sgroup: SGroup;
   bracketBox: Box2Abs;
   direction: Vec2;
+  // Those that sit on bonds, when the group has them
+  unitBrackets: UnitBracket[] | null;
   lowerIndexText?: string | null;
   upperIndexText?: string | null;
   indexAttribute?: Record<string, string>;
@@ -76,12 +85,21 @@ class ReSGroup extends ReObject {
     this.render = remol.render;
     let set = this.render.paper.set();
     SGroup.bracketPos(sgroup, remol.molecule, remol, this.render);
-    const bracketBox = sgroup.bracketBox;
-    if (!bracketBox) {
+    if (!sgroup.bracketBox) {
       return set;
     }
+    const unitBrackets = getUnitBrackets(remol.molecule, sgroup);
+    if (unitBrackets) {
+      const [first, ...ends] = unitBrackets.flatMap(getBracketEnds);
+      sgroup.bracketBox = ends.reduce(
+        (box, end) => box.include(end),
+        new Box2Abs(first, first),
+      );
+    }
+    const bracketBox = sgroup.bracketBox;
     const direction = sgroup.bracketDirection;
     sgroup.areas = [bracketBox];
+    sgroup.labelArea = null;
     if (sgroup.isExpanded()) {
       const SGroupdrawBracketsOptions: SGroupdrawBracketsOptions = {
         set,
@@ -89,6 +107,7 @@ class ReSGroup extends ReObject {
         sgroup,
         bracketBox,
         direction,
+        unitBrackets,
       };
       switch (sgroup.type) {
         case 'MUL': {
@@ -340,27 +359,34 @@ class ReSGroup extends ReObject {
 function SGroupdrawBrackets({
   set,
   render,
+  sgroup,
   bracketBox,
   direction,
+  unitBrackets,
   lowerIndexText,
   upperIndexText,
   indexAttribute,
   superatomClass,
 }: SGroupdrawBracketsOptions): void {
-  const brackets = getBracketParameters(bracketBox, direction);
+  const brackets =
+    unitBrackets?.map(
+      ({ center, out, height }) => new BracketParams(center, out, 0, height),
+    ) ?? getBracketParameters(bracketBox, direction);
   let rightBracketIndex = -1;
 
   for (let i = 0; i < brackets.length; ++i) {
     const bracket = brackets[i];
-    const path = draw.bracket(
-      render.paper,
-      Scale.modelToCanvas(bracket.bracketAngleDirection, render.options),
-      Scale.modelToCanvas(bracket.bracketDirection, render.options),
-      Scale.modelToCanvas(bracket.center, render.options),
-      bracket.width,
-      bracket.height,
-      render.options,
-    );
+    const path = unitBrackets
+      ? drawUnitBracket(render, sgroup, unitBrackets[i])
+      : draw.bracket(
+          render.paper,
+          Scale.modelToCanvas(bracket.bracketAngleDirection, render.options),
+          Scale.modelToCanvas(bracket.bracketDirection, render.options),
+          Scale.modelToCanvas(bracket.center, render.options),
+          bracket.width,
+          bracket.height,
+          render.options,
+        );
     set.push(path);
     if (
       rightBracketIndex < 0 ||
@@ -382,16 +408,16 @@ function SGroupdrawBrackets({
   ): void {
     let path: Vec2;
     let lowerPath: Vec2;
-    const bracketPoint1 = new Vec2(
-      set[rightBracketIndex].getPath()[1][1],
-      set[rightBracketIndex].getPath()[1][2],
-      0,
-    );
-    const bracketPoint2 = new Vec2(
-      set[rightBracketIndex].getPath()[2][1],
-      set[rightBracketIndex].getPath()[2][2],
-      0,
-    );
+    const [bracketPoint1, bracketPoint2] = [-0.5, 0.5].map((side) => {
+      const { x, y } = Scale.modelToCanvas(
+        bracketR.center.addScaled(
+          bracketR.bracketDirection,
+          side * bracketR.height,
+        ),
+        render.options,
+      );
+      return new Vec2(Number(toFixed(x)), Number(toFixed(y)));
+    });
     if (bracketPoint2.y === bracketPoint1.y) {
       lowerPath =
         bracketPoint2.x > bracketPoint1.x ? bracketPoint1 : bracketPoint2;
@@ -483,11 +509,31 @@ function SGroupdrawBrackets({
       t * bracketR.bracketAngleDirection.y,
     );
     set.push(indexPath);
+    if (isLowerText) {
+      sgroup.labelArea = Box2Abs.fromRelBox(
+        util.relBox(indexPath.getBBox()),
+      ).transform(Scale.canvasToModel, render.options);
+    }
   }
   if (lowerIndexText) {
     renderIndex(lowerIndexText, true, superatomClass);
   }
   if (upperIndexText) renderIndex(upperIndexText);
+}
+
+function drawUnitBracket(
+  render: Render,
+  sgroup: SGroup,
+  bracket: UnitBracket,
+): RaphaelElement {
+  const { paper, options } = render;
+  const path = getBracketPath(
+    bracket,
+    getBracketShape(sgroup) ?? 'square',
+    (position) => Scale.modelToCanvas(position, options),
+  );
+  // As dark as the bonds, since it is a part of the structure
+  return paper.path(path).attr({ ...options.lineattr, fill: 'none' });
 }
 
 function showValue(

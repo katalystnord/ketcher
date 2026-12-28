@@ -40,6 +40,7 @@ import LassoHelper from '../helper/lasso';
 import { isMergingToMacroMolecule } from '../helper/isMacroMolecule';
 import { atomLongtapEvent } from '../atom';
 import SGroupTool from '../sgroup';
+import { isOnSubscript } from '../../shared/closest';
 import type { Editor, Selection } from '../../Editor';
 import { dropAndMerge } from '../helper/dropAndMerge';
 import { getGroupIdsFromItemArrays } from '../helper/getGroupIdsFromItems';
@@ -77,6 +78,7 @@ import {
 import {
   type DragContext,
   type SelectMode,
+  type SelectionMoveDragContext,
   type SimpleObjectSelectionDragContext,
   isArrowDragContext,
   isImageSelectionDragContext,
@@ -429,6 +431,28 @@ class SelectTool implements Tool {
     return true;
   }
 
+  /** Whether this is a click on the n of a repeating unit, to change it. */
+  private isSubscriptClicked(
+    event: PointerEvent,
+    dragCtx: DragContext,
+  ): dragCtx is SelectionMoveDragContext {
+    if (
+      !isSelectionMoveDragContext(dragCtx) ||
+      dragCtx.item.map !== 'sgroups' ||
+      dragCtx.action ||
+      event.shiftKey ||
+      isControlKey(event)
+    ) {
+      return false;
+    }
+    const sgroup = this.editor.struct().sgroups.get(dragCtx.item.id);
+    const position = CoordinateTransformation.pageToModel(
+      event,
+      this.editor.render,
+    );
+    return sgroup?.type === SGroup.TYPES.SRU && isOnSubscript(sgroup, position);
+  }
+
   mouseup(event: PointerEvent) {
     if (!this.isMouseDown) {
       return;
@@ -516,6 +540,11 @@ class SelectTool implements Tool {
     });
 
     this.editor.rotateController.rerender();
+
+    if (this.isSubscriptClicked(event, dragCtx)) {
+      void SGroupTool.sgroupDialog(editor, dragCtx.item.id);
+      return;
+    }
 
     if (clickedAttachmentGroupId === null) {
       return;

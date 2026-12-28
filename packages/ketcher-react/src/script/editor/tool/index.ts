@@ -25,6 +25,7 @@ import EnhancedStereoTool from './enhanced-stereo';
 import EraserTool from './eraser';
 import HandTool from './hand';
 import PasteTool from './paste';
+import RepeatingUnitTool from './repeating-unit';
 import RGroupAtomTool from './rgroupatom';
 import RGroupFragmentTool from './rgroupfragment';
 import { CommonArrowTool } from './arrow/commonArrow';
@@ -48,6 +49,9 @@ export const toolsMap: Record<string, ToolConstructorInterface> = {
   select: SelectCommonTool,
   fragmentSelection: FragmentSelectionTool,
   sgroup: SGroupTool,
+  // Cast to ToolConstructorInterface: constructor param types are narrower
+  // than `unknown[]`, but toolsMap only ever calls these with the correct args.
+  repeatingunit: RepeatingUnitTool as unknown as ToolConstructorInterface,
   // Cast to ToolConstructorInterface: constructor param types are narrower
   // than `unknown[]`, but toolsMap only ever calls these with the correct args.
   atom: AtomTool as unknown as ToolConstructorInterface,

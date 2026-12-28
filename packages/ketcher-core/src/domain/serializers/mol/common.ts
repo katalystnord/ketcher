@@ -16,6 +16,11 @@
 
 import { MonomerMicromolecule } from 'domain/entities/monomerMicromolecule';
 import { Pile } from 'domain/entities/pile';
+import {
+  getBracketEnds,
+  getBracketShape,
+  getUnitBrackets,
+} from 'domain/entities/repeatingUnit';
 import { SGroup } from 'domain/entities/sgroup';
 import type { Atom } from 'domain/entities/atom';
 import type { Struct } from 'domain/entities/struct';
@@ -355,7 +360,28 @@ function makeAtomBondLines(
   return lines;
 }
 
+function unitBracketsToMolfile(
+  mol: Struct,
+  sg: SGroup,
+  idstr: string,
+): string[] {
+  const lines = (getUnitBrackets(mol, sg) ?? []).map((bracket) => {
+    const [low, high] = getBracketEnds(bracket);
+    return [low.x, -low.y, high.x, -high.y].reduce(
+      (line, coord) => line + utils.paddedNum(coord, 10, 4),
+      'M  SDI ' + idstr + utils.paddedNum(4, 3),
+    );
+  });
+  // Molfiles have no curly brackets, they are written as square ones.
+  const type = getBracketShape(sg) === 'parenthetic' ? 1 : 0;
+  lines.push('M  SBT  1 ' + idstr + ' ' + utils.paddedNum(type, 3));
+  return lines;
+}
+
 function bracketsToMolfile(mol: Struct, sg: SGroup, idstr: string): string[] {
+  if (getBracketShape(sg)) {
+    return unitBracketsToMolfile(mol, sg, idstr);
+  }
   const atomSet = new Pile<number>(sg.atoms);
   const crossBonds = SGroup.getCrossBonds(mol, atomSet);
   SGroup.bracketPos(sg, mol);

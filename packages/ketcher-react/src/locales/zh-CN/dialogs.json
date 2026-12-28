@@ -387,6 +387,13 @@
           "title": "聚合物标签",
           "invalidMessage": "SRU 下标不能为空且不能包含双引号"
         },
+        "brackets": {
+          "title": "括号",
+          "enumAroundAtoms": "围绕原子",
+          "enumSquare": "在键上，方括号",
+          "enumParenthetic": "在键上，圆括号",
+          "enumCurly": "在键上，花括号"
+        },
         "repeatPattern": {
           "title": "重复模式",
           "enumHeadToTail": "头对尾",

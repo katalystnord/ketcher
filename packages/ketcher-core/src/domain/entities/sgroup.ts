@@ -88,6 +88,8 @@ interface SGroupData {
   context?: SGroupContext;
   subtype?: string;
   class?: SUPERATOM_CLASS | string;
+  // The shape of brackets that sit on bonds, see repeatingUnit.ts
+  brackets?: string;
 }
 
 type AtomIdRemap = Record<number, number> | number[];
@@ -127,6 +129,8 @@ export class SGroup {
   bracketBox: Box2Abs | null;
   bracketDirection: Vec2;
   areas: Box2Abs[];
+  // Where the subscript is drawn, such as the n of a repeating unit
+  labelArea: Box2Abs | null;
   hover: boolean;
   hovering: unknown;
   selected: boolean;
@@ -152,6 +156,7 @@ export class SGroup {
     this.bracketBox = null;
     this.bracketDirection = new Vec2(1, 0);
     this.areas = [];
+    this.labelArea = null;
 
     this.hover = false;
     this.hovering = null;

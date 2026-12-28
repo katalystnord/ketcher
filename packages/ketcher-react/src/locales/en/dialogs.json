@@ -387,6 +387,13 @@
           "title": "Polymer label",
           "invalidMessage": "SRU subscript should not be empty and contain double quotes"
         },
+        "brackets": {
+          "title": "Brackets",
+          "enumAroundAtoms": "Around the atoms",
+          "enumSquare": "On the bonds, square",
+          "enumParenthetic": "On the bonds, round",
+          "enumCurly": "On the bonds, curly"
+        },
         "repeatPattern": {
           "title": "Repeat Pattern",
           "enumHeadToTail": "Head-to-tail",

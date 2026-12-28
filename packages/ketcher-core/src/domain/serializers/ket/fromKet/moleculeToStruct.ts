@@ -19,6 +19,7 @@ import {
   AttachmentPoints,
   type AtomAttributes,
 } from 'domain/entities/atom';
+import { isBracketShape } from 'domain/entities/repeatingUnit';
 import { SGroup } from 'domain/entities/sgroup';
 import { Struct } from 'domain/entities/struct';
 import { SGroupAttachmentPoint } from 'domain/entities/sGroupAttachmentPoint';
@@ -206,6 +207,11 @@ export function sgroupToStruct(source: KetSGroupNode): SGroup {
     default: {
       break;
     }
+  }
+  const shape =
+    source.brackets?.opening?.type ?? source.brackets?.closing?.type;
+  if (isBracketShape(shape)) {
+    sgroup.data.brackets = shape;
   }
   return sgroup;
 }

@@ -100,6 +100,10 @@ type LeftToolbarItemVariant =
   | 'charge-minus'
   // sgroup group
   | 'sgroup'
+  | 'repeating-units'
+  | 'repeating-unit-parenthetic'
+  | 'repeating-unit-square'
+  | 'repeating-unit-curly'
   // reaction
   // plus
   | 'reaction-plus'

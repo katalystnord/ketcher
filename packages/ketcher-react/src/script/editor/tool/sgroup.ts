@@ -25,6 +25,8 @@ import {
   checkOverlapping,
   fromSeveralSgroupAddition,
   fromSgroupAction,
+  fromSgroupAttributes,
+  getBracketShape,
   fromSgroupDeletion,
   FunctionalGroup,
   SGroup,
@@ -822,6 +824,18 @@ class SGroupTool implements Tool {
         }
         const canReplaceExistingDataSg =
           sg?.getAttrs().context === newSg.attrs.context && !isQuerySGroup;
+
+        if (
+          id !== null &&
+          sg &&
+          getBracketShape(sg) &&
+          newSg.type === sg.type
+        ) {
+          // The atoms next to the brackets are end groups, they stay as drawn.
+          editor.update(fromSgroupAttributes(restruct, id, newSg.attrs));
+          editor.selection(selection);
+          return;
+        }
 
         if (sg && canReplaceExistingDataSg) {
           const action = fromSeveralSgroupAddition(

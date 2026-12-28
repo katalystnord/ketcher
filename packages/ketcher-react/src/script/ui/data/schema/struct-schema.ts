@@ -17,7 +17,7 @@
 import { mapOf } from './schema-helper';
 import { range } from 'lodash/fp';
 import { sdataCustomSchema } from './sdata-schema';
-import { CUSTOM_QUERY_MAX_LENGTH } from 'ketcher-core';
+import { BRACKET_SHAPES, CUSTOM_QUERY_MAX_LENGTH } from 'ketcher-core';
 import i18n from 'src/i18n/i18n';
 
 export { CUSTOM_QUERY_MAX_LENGTH } from 'ketcher-core';
@@ -420,6 +420,18 @@ export const bond: StructSchema = {
   },
 };
 
+// Without one of the shapes, the brackets are a box around the atoms.
+const bracketsSchema = {
+  title: 'dialogs:toolbox.structSchema.sgroup.brackets.title',
+  enum: [null, ...BRACKET_SHAPES],
+  enumNames: [
+    'dialogs:toolbox.structSchema.sgroup.brackets.enumAroundAtoms',
+    'dialogs:toolbox.structSchema.sgroup.brackets.enumSquare',
+    'dialogs:toolbox.structSchema.sgroup.brackets.enumParenthetic',
+    'dialogs:toolbox.structSchema.sgroup.brackets.enumCurly',
+  ],
+};
+
 const sgroup: Omit<StructSchema, 'properties'> & {
   oneOf?: Partial<StructSchema>[];
 } = {
@@ -473,6 +485,7 @@ const sgroup: Omit<StructSchema, 'properties'> & {
           ],
           default: 'ht',
         },
+        brackets: bracketsSchema,
       },
       required: ['subscript', 'connectivity'],
     },
@@ -502,6 +515,7 @@ const sgroup: Omit<StructSchema, 'properties'> & {
           ],
           default: 'ht',
         },
+        brackets: bracketsSchema,
       },
       required: ['connectivity'],
     },
