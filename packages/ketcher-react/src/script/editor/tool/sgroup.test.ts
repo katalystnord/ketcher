@@ -1,3 +1,4 @@
+import { isEmpty, pickBy } from 'lodash/fp';
 import {
   type Action,
   Atom,
@@ -12,10 +13,8 @@ import {
 } from 'ketcher-core';
 import type Editor from '../Editor';
 import closest from '../shared/closest';
-import RepeatingUnitTool, {
-  NO_UNIT_MESSAGE,
-  OVERLAP_MESSAGE,
-} from './repeating-unit';
+import { NO_UNIT_MESSAGE, OVERLAP_MESSAGE } from './helper/repeatingUnit';
+import SGroupTool from './sgroup';
 
 function createChain(length: number): Struct {
   const struct = new Struct();
@@ -46,14 +45,21 @@ function createEditor(struct: Struct) {
 
   const undo: Action[] = [];
   let selection: { atoms?: number[]; bonds?: number[] } | null = null;
+  const sgroupEdit = vi.fn(() => new Promise(() => undefined));
   const editor = {
     render,
+    event: { sgroupEdit: { dispatch: sgroupEdit } },
+    rotateController: { rerender: vi.fn() },
     hover: vi.fn(),
     errorHandler: vi.fn(),
-    update: (action: Action, isPreview?: boolean) =>
-      isPreview || undo.push(action),
+    update: (action: Action | true, isPreview?: boolean) =>
+      action === true || isPreview || undo.push(action),
     selection: (value?: typeof selection) => {
-      if (value !== undefined) selection = value;
+      if (value !== undefined) {
+        // As the real one, which keeps nothing empty
+        const kept = pickBy((ids) => ids?.length, value ?? {});
+        selection = isEmpty(kept) ? null : kept;
+      }
       return selection;
     },
     findItem: (event: { position: Vec2 }, maps: string[]) => {
@@ -75,7 +81,12 @@ function createEditor(struct: Struct) {
       return bondId === null ? null : { map: 'bonds', id: bondId, dist: 0 };
     },
   };
-  return { editor: editor as unknown as Editor, undo, errors: editor };
+  return {
+    editor: editor as unknown as Editor,
+    undo,
+    errors: editor,
+    sgroupEdit,
+  };
 }
 
 vi.mock('ketcher-core', async (importOriginal) => ({
@@ -87,8 +98,8 @@ vi.mock('ketcher-core', async (importOriginal) => ({
 
 function setup(length: number, shape: BracketShape = 'parenthetic') {
   const struct = createChain(length);
-  const { editor, undo, errors } = createEditor(struct);
-  const tool = new RepeatingUnitTool(editor, shape);
+  const { editor, undo, errors, sgroupEdit } = createEditor(struct);
+  const tool = new SGroupTool(editor, shape);
   const middle = (bondId: number) =>
     struct.bonds.get(bondId)?.getCenter(struct) as Vec2;
   const drag = (from: Vec2, to: Vec2, dragTool = tool) => {
@@ -101,10 +112,21 @@ function setup(length: number, shape: BracketShape = 'parenthetic') {
       [...atoms].sort((a, b) => a - b),
       data.brackets,
     ]);
-  return { tool, struct, editor, undo, errors, middle, drag, click, getUnits };
+  return {
+    tool,
+    struct,
+    editor,
+    undo,
+    errors,
+    sgroupEdit,
+    middle,
+    drag,
+    click,
+    getUnits,
+  };
 }
 
-describe('RepeatingUnitTool', () => {
+describe('SGroupTool', () => {
   it('makes a unit with two clicks and leaves the end groups alone', () => {
     const { struct, editor, undo, click, getUnits } = setup(4);
     click(0);
@@ -129,18 +151,52 @@ describe('RepeatingUnitTool', () => {
     expect(getUnits()).toEqual([[[1, 2, 3, 4], 'parenthetic']]);
   });
 
-  it('makes one from a selection when it is chosen', () => {
+  it('makes one from two selected bonds when it is chosen', () => {
     const { editor, getUnits } = setup(6);
-    editor.selection({ atoms: [2, 3], bonds: [2] });
-    expect(new RepeatingUnitTool(editor, 'curly').isNotActiveTool).toBe(true);
+    editor.selection({ bonds: [1, 3] });
+    expect(new SGroupTool(editor, 'curly').isNotActiveTool).toBe(true);
     expect(getUnits()).toEqual([[[2, 3], 'curly']]);
+  });
+
+  it('asks what to make of selected atoms, with its own brackets', () => {
+    const { editor, sgroupEdit, getUnits } = setup(6);
+    editor.selection({ atoms: [2, 3] });
+    expect(new SGroupTool(editor, 'curly').isNotActiveTool).toBe(true);
+    expect(sgroupEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attrs: expect.objectContaining({ brackets: 'curly' }),
+      }),
+    );
+    expect(getUnits()).toEqual([]);
+  });
+
+  it('opens the dialog with two clicks on the same bond', () => {
+    const { editor, sgroupEdit, click, getUnits } = setup(6);
+    click(2);
+    expect(sgroupEdit).not.toHaveBeenCalled();
+    click(2);
+    expect(sgroupEdit).toHaveBeenCalledTimes(1);
+    expect(editor.selection()).toEqual({ atoms: [2, 3], bonds: [2] });
+    expect(getUnits()).toEqual([]);
+  });
+
+  it('opens the dialog of a group whose brackets have the shape already', () => {
+    const { sgroupEdit, middle, drag, click, getUnits } = setup(6);
+    click(1);
+    click(3);
+    const onBracket = middle(3).add(new Vec2(0, 0.35));
+    drag(onBracket, onBracket);
+    expect(sgroupEdit).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'SRU' }),
+    );
+    expect(getUnits()).toEqual([[[2, 3], 'parenthetic']]);
   });
 
   it('changes the shape with a click on a bracket', () => {
     const { editor, middle, drag, click, getUnits } = setup(6);
     click(1);
     click(3);
-    const square = new RepeatingUnitTool(editor, 'square');
+    const square = new SGroupTool(editor, 'square');
     const onBracket = middle(3).add(new Vec2(0, 0.35));
     drag(onBracket, onBracket, square);
     expect(getUnits()).toEqual([[[2, 3], 'square']]);

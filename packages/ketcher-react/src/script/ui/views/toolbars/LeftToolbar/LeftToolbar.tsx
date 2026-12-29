@@ -28,7 +28,7 @@ import {
   bondSpecial,
   bondStereo,
   mappingOptions,
-  repeatingUnitOptions,
+  sGroupOptions,
   rGroupOptions,
   selectOptions,
   shapeOptions,
@@ -182,8 +182,7 @@ const LeftToolbar = (props: Props) => {
           <Group
             className={classes.groupItem}
             items={[
-              { id: 'sgroup' },
-              { id: 'repeating-units', options: repeatingUnitOptions },
+              { id: 'sgroups', options: sGroupOptions },
               { id: 'rgroup', options: rGroupOptions },
               { id: CREATE_MONOMER_TOOL_NAME },
             ]}

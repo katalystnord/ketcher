@@ -8,10 +8,10 @@ const rGroupOptions: ToolbarItem[] = makeItems([
   'rgroup-attpoints',
 ]);
 
-const repeatingUnitOptions: ToolbarItem[] = makeItems([
-  'repeating-unit-parenthetic',
-  'repeating-unit-square',
-  'repeating-unit-curly',
+const sGroupOptions: ToolbarItem[] = makeItems([
+  'sgroup',
+  'sgroup-parenthetic',
+  'sgroup-curly',
 ]);
 
 const shapeOptions: ToolbarItem[] = makeItems([
@@ -59,7 +59,7 @@ const mappingOptions: ToolbarItem[] = makeItems([
 
 export {
   rGroupOptions,
-  repeatingUnitOptions,
+  sGroupOptions,
   shapeOptions,
   selectOptions,
   arrowsOptions,

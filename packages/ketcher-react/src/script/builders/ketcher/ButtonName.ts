@@ -33,10 +33,9 @@ export type ButtonName =
   // left
   // sgroup group
   | 'sgroup'
-  | 'repeating-units'
-  | 'repeating-unit-parenthetic'
-  | 'repeating-unit-square'
-  | 'repeating-unit-curly'
+  | 'sgroups'
+  | 'sgroup-parenthetic'
+  | 'sgroup-curly'
   // reaction
   // plus
   | 'reaction-plus'

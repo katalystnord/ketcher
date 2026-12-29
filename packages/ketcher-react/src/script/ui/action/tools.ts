@@ -124,6 +124,10 @@ const toolActions: Record<string, ToolActionEntry> = {
     disabled: isFlipDisabled,
     hidden: (options) => isHidden(options, 'transform-flip-v'),
   },
+  sgroups: {
+    disabled: (editor) => editor.isMonomerCreationWizardActive,
+    hidden: (options) => isHidden(options, 'sgroups'),
+  },
   sgroup: {
     shortcut: 'Mod+g',
     title: 'toolbar:tools.sgroup',
@@ -131,27 +135,17 @@ const toolActions: Record<string, ToolActionEntry> = {
     disabled: (editor) => editor.isMonomerCreationWizardActive,
     hidden: (options) => isHidden(options, 'sgroup'),
   },
-  'repeating-units': {
+  'sgroup-parenthetic': {
+    title: 'toolbar:tools.sgroupParentheses',
+    action: { tool: 'sgroup', opts: 'parenthetic' },
     disabled: (editor) => editor.isMonomerCreationWizardActive,
-    hidden: (options) => isHidden(options, 'repeating-units'),
+    hidden: (options) => isHidden(options, 'sgroup-parenthetic'),
   },
-  'repeating-unit-parenthetic': {
-    title: 'toolbar:tools.repeatingUnitParentheses',
-    action: { tool: 'repeatingunit', opts: 'parenthetic' },
+  'sgroup-curly': {
+    title: 'toolbar:tools.sgroupCurly',
+    action: { tool: 'sgroup', opts: 'curly' },
     disabled: (editor) => editor.isMonomerCreationWizardActive,
-    hidden: (options) => isHidden(options, 'repeating-unit-parenthetic'),
-  },
-  'repeating-unit-square': {
-    title: 'toolbar:tools.repeatingUnitSquare',
-    action: { tool: 'repeatingunit', opts: 'square' },
-    disabled: (editor) => editor.isMonomerCreationWizardActive,
-    hidden: (options) => isHidden(options, 'repeating-unit-square'),
-  },
-  'repeating-unit-curly': {
-    title: 'toolbar:tools.repeatingUnitCurly',
-    action: { tool: 'repeatingunit', opts: 'curly' },
-    disabled: (editor) => editor.isMonomerCreationWizardActive,
-    hidden: (options) => isHidden(options, 'repeating-unit-curly'),
+    hidden: (options) => isHidden(options, 'sgroup-curly'),
   },
   arrows: {
     disabled: (editor) => editor.isMonomerCreationWizardActive,

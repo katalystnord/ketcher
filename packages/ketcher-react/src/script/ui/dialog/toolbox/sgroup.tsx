@@ -56,6 +56,22 @@ function Sgroup({ formState, ...props }: Readonly<SgroupProps>) {
   const type = result.type;
   const availableSchemes = schemes;
 
+  // Groups with brackets start with those of the tool. The form keeps only what
+  // the type at hand has, so they have to come with the type.
+  const { brackets = null } = props;
+  const schema = useMemo(() => {
+    const { properties } = schemes[type];
+    return properties.brackets
+      ? {
+          ...schemes[type],
+          properties: {
+            ...properties,
+            brackets: { ...properties.brackets, default: brackets },
+          },
+        }
+      : schemes[type];
+  }, [type, brackets]);
+
   // The n of a repeating unit is there to be typed over right away. This comes
   // after the dialog has taken the focus, as effects of children go first.
   useEffect(() => {
@@ -96,7 +112,7 @@ function Sgroup({ formState, ...props }: Readonly<SgroupProps>) {
       params={props}
     >
       <Form
-        schema={schemes[type]}
+        schema={schema}
         init={props}
         result={formState.result}
         errors={formState.errors as Record<string, string>}
