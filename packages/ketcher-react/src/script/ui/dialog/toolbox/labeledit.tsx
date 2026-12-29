@@ -24,6 +24,7 @@ import { connect } from 'react-redux';
 import { createSelector } from 'reselect';
 import { useTranslation } from 'react-i18next';
 import { labelEdit as labelEditSchema } from '../../data/schema/struct-schema';
+import type Editor from 'src/script/editor';
 import styles from './labelEdit.module.less';
 
 interface AtomLabelData {
@@ -133,10 +134,15 @@ export function readLabel(
   if (atom) {
     return atom;
   }
+  // Copernicium is not a cyano group.
+  const element = deserialize(text);
+  if (element && serialize(element) === text) {
+    return element;
+  }
   const similar = findGroup(
     (name) => name.toLowerCase() === text.toLowerCase(),
   );
-  return similar ? { group: similar } : deserialize(text);
+  return similar ? { group: similar } : element;
 }
 
 function LabelEdit({ groups, ...props }: Readonly<LabelEditProps>) {
@@ -193,10 +199,17 @@ function LabelEdit({ groups, ...props }: Readonly<LabelEditProps>) {
 interface LabelEditStore {
   modal: { form: LabelEditFormState };
   functionalGroups: { lib: SdfItem[] };
+  editor: Pick<Editor, 'isMonomerCreationWizardActive'>;
 }
 
+const NO_GROUPS: SdfItem[] = [];
+
 const selectGroups = createSelector(
-  (store: LabelEditStore) => store.functionalGroups.lib,
+  // A monomer is made of atoms only.
+  (store: LabelEditStore) =>
+    store.editor.isMonomerCreationWizardActive
+      ? NO_GROUPS
+      : store.functionalGroups.lib,
   (lib) => lib.map(({ struct }) => struct),
 );
 

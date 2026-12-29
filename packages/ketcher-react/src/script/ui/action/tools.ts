@@ -139,13 +139,15 @@ const toolActions: Record<string, ToolActionEntry> = {
     title: 'toolbar:tools.sgroupParentheses',
     action: { tool: 'sgroup', opts: 'parenthetic' },
     disabled: (editor) => editor.isMonomerCreationWizardActive,
-    hidden: (options) => isHidden(options, 'sgroup-parenthetic'),
+    hidden: (options) =>
+      isHidden(options, 'sgroup') || isHidden(options, 'sgroup-parenthetic'),
   },
   'sgroup-curly': {
     title: 'toolbar:tools.sgroupCurly',
     action: { tool: 'sgroup', opts: 'curly' },
     disabled: (editor) => editor.isMonomerCreationWizardActive,
-    hidden: (options) => isHidden(options, 'sgroup-curly'),
+    hidden: (options) =>
+      isHidden(options, 'sgroup') || isHidden(options, 'sgroup-curly'),
   },
   arrows: {
     disabled: (editor) => editor.isMonomerCreationWizardActive,

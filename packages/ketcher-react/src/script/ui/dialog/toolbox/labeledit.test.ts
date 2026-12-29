@@ -177,6 +177,8 @@ describe('readLabel', () => {
     ['ph', 'group Ph'],
     ['boc', 'group Boc'],
     ['CN', 'group CN'],
+    ['cn', 'group CN'],
+    ['Cn', 'Cn'],
     ['CO2H', 'group CO2H'],
     ['Zz', null],
     ['', null],

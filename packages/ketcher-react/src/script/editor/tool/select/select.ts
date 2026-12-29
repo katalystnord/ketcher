@@ -745,6 +745,11 @@ class SelectTool implements Tool {
     return true;
   }
 
+  cancel() {
+    this.bracketDrag?.cancel();
+    this.bracketDrag = null;
+  }
+
   mouseleave() {
     if (this.dragCtx?.stopTapping) this.dragCtx.stopTapping();
 

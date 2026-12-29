@@ -8,6 +8,7 @@ import {
   fromTemplateOnAtom,
   fromTwoMethylsAddition,
   FunctionalGroup,
+  MonomerMicromolecule,
   Atom,
   Action,
   KetcherLogger,
@@ -440,6 +441,10 @@ export async function handleTypedLabel({
     )
       ? struct.sgroups.get(groupId)
       : undefined;
+  if (group instanceof MonomerMicromolecule) {
+    dispatchMonomerOrGroupDialog(editor, [group.id]);
+    return;
+  }
   const targetId = group ? group.getContractedPosition(struct).atomId : atomId;
   const atom = struct.atoms.get(targetId);
   if (!atom) return;
@@ -448,8 +453,12 @@ export async function handleTypedLabel({
   if (!group && !(await isChangingFunctionalGroup(props, 'atoms'))) return;
 
   try {
+    const { lastLabel } = editor;
+    const isForAtomsOnly = editor.isMonomerCreationWizardActive;
+    const canRepeat =
+      isRepeated && lastLabel && !(isForAtomsOnly && 'group' in lastLabel);
     const label =
-      (isRepeated && editor.lastLabel) ||
+      (canRepeat && lastLabel) ||
       (await openDialog(dispatch, 'labelEdit', {
         ...atom,
         ...(group && { letter: group.data.name }),
