@@ -51,7 +51,10 @@ import {
   showAbbreviationLookup,
 } from './abbreviationLookup';
 import { isArrowKey, moveSelectedItems } from './moveSelectedItems';
-import { handleHotkeyOverItem } from './handleHotkeysOverItem';
+import {
+  handleHotkeyOverItem,
+  handleTypedLabel,
+} from './handleHotkeysOverItem';
 
 let keydownListener: ((event: KeyboardEvent) => void) | null = null;
 const affectedTools = new Set(['paste', 'template']);
@@ -329,6 +332,14 @@ function keyHandle(dispatch, getState, hotKeys, event) {
 
   if (key === 'Slash') {
     handleSlashKey(hoveredItem, editor, dispatch, event);
+    return;
+  }
+
+  if (key === 'Enter' && hoveredItem && !render.options.viewOnlyMode) {
+    event.preventDefault();
+    // The dialog this opens would take the same key as its OK.
+    event.stopPropagation();
+    void handleTypedLabel({ hoveredItem, editor, dispatch });
     return;
   }
 

@@ -38,6 +38,7 @@ import type { Tool } from './Tool';
 import type { AtomToolDragContext } from './atom.types';
 import { deleteFunctionalGroups } from './helper/deleteFunctionalGroups';
 import { getGroupIdsFromItemArrays } from './helper/getGroupIdsFromItems';
+import { getTypedLabelAction } from './helper/typedLabel';
 import { dispatchMonomerOrGroupDialog } from './monomerDialog.helpers';
 
 class AtomTool implements Tool {
@@ -377,9 +378,13 @@ export function atomLongtapEvent(tool, render) {
     const res = editor.event.quickEdit.dispatch(atom);
     void Promise.resolve(res)
       .then((newatom) => {
-        const action = atomid
-          ? fromAtomsAttributes(render.ctab, atomid, newatom, null)
-          : fromAtomAddition(render.ctab, dragCtx.xy0, newatom);
+        const action = getTypedLabelAction(
+          editor,
+          newatom,
+          atomid === undefined || atomid === null
+            ? { position: dragCtx.xy0 }
+            : { atomId: atomid },
+        );
         editor.update(action);
       })
       .catch((error) => {

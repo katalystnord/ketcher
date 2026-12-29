@@ -8,6 +8,7 @@ import {
   fromTemplateOnAtom,
   fromTwoMethylsAddition,
   FunctionalGroup,
+  MonomerMicromolecule,
   Atom,
   Action,
   KetcherLogger,
@@ -37,6 +38,10 @@ import {
   getBondFlipSign,
 } from '../../editor/tool/template.helpers';
 import type { TemplateToolInput } from '../../editor/tool/template.types';
+import {
+  getTypedLabelAction,
+  type TypedLabel,
+} from '../../editor/tool/helper/typedLabel';
 import { dispatchMonomerOrGroupDialog } from '../../editor/tool/monomerDialog.helpers';
 import { runDeleteWithAttachmentGroupSplitConfirm } from '../../editor/utils/attachmentGroupSplit';
 
@@ -410,6 +415,51 @@ export async function growTwoMethyls(editor: Editor, dispatch: Dispatch) {
   if (await isChangingFunctionalGroup(props, 'atoms')) {
     editor.update(fromTwoMethylsAddition(editor.render.ctab, hoveredItemId));
   }
+}
+
+/** Type what an atom, or a contracted group, is. */
+export async function handleTypedLabel({
+  hoveredItem,
+  editor,
+  dispatch,
+}: Omit<HandleHotkeyOverItemProps, 'newAction'>) {
+  const struct = editor.render.ctab.molecule;
+  const { atoms: atomId, functionalGroups, sgroups } = hoveredItem;
+  const groupId = functionalGroups ?? sgroups;
+  const group =
+    groupId !== undefined &&
+    FunctionalGroup.isContractedFunctionalGroup(
+      groupId,
+      struct.functionalGroups,
+    )
+      ? struct.sgroups.get(groupId)
+      : undefined;
+  if (group instanceof MonomerMicromolecule) {
+    dispatchMonomerOrGroupDialog(editor, [group.id]);
+    return;
+  }
+  const targetId = group ? group.getContractedPosition(struct).atomId : atomId;
+  const atom = struct.atoms.get(targetId);
+  if (!atom) return;
+
+  hideTemplatePreview(editor);
+  const props = { hoveredItemId: targetId, newAction: {}, editor, dispatch };
+  if (!group && !(await isChangingFunctionalGroup(props, 'atoms'))) return;
+
+  try {
+    const label = await openDialog(dispatch, 'labelEdit', {
+      ...atom,
+      ...(group && { letter: group.data.name }),
+    });
+    editor.update(
+      getTypedLabelAction(editor, label as TypedLabel, {
+        atomId: targetId,
+        contractedGroupId: group?.id,
+      }),
+    );
+  } catch (error) {
+    KetcherLogger.error('handleHotkeysOverItem.ts::handleTypedLabel', error);
+  } // w/o changes
 }
 
 function handleBondTypeChangeTool({
