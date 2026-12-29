@@ -530,6 +530,10 @@
           "brackets": {
             "type": "object",
             "properties": {
+              "placement": {
+                "type": "string",
+                "enum": ["bonds"]
+              },
               "opening": {
                 "type": "object",
                 "properties": {

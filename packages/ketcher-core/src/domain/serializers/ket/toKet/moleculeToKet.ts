@@ -18,6 +18,10 @@ import type { Atom } from 'domain/entities/atom';
 import type { BaseMonomer } from 'domain/entities/BaseMonomer';
 import type { Bond } from 'domain/entities/bond';
 import { getBracketShape } from 'domain/entities/bracketShape';
+import {
+  BRACKETS_ON_BONDS,
+  hasBracketsOnBonds,
+} from 'domain/entities/repeatingUnit';
 import { SGroup } from 'domain/entities/sgroup';
 import type { Struct } from 'domain/entities/struct';
 import type { SGroupAttachmentPoint } from 'domain/entities/sGroupAttachmentPoint';
@@ -259,10 +263,15 @@ function sgroupToKet(struct: Struct, source: SGroup): KetSGroupNode {
     }
   }
 
-  // Square is the default, and is left out as Indigo does.
+  // Square ones around the atoms are the default, and left out as Indigo does.
   const type = getBracketShape(source);
-  if (type !== 'square') {
-    result.brackets = { opening: { type }, closing: { type } };
+  const isOnBonds = hasBracketsOnBonds(source);
+  if (type !== 'square' || isOnBonds) {
+    result.brackets = {
+      opening: { type },
+      closing: { type },
+      ...(isOnBonds && { placement: BRACKETS_ON_BONDS }),
+    };
   }
 
   return result;

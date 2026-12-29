@@ -16,6 +16,11 @@
 
 import { FunctionalGroup } from 'domain/entities/functionalGroup';
 import { getBracketShape } from 'domain/entities/bracketShape';
+import {
+  getBracketEnds,
+  getUnitBrackets,
+  type UnitBracket,
+} from 'domain/entities/repeatingUnit';
 import { SGroup, SUPERATOM_CLASS } from 'domain/entities/sgroup';
 import { MonomerMicromolecule } from 'domain/entities/monomerMicromolecule';
 import { Box2Abs } from 'domain/entities/box2Abs';
@@ -63,6 +68,8 @@ interface SGroupdrawBracketsOptions {
   sgroup: SGroup;
   bracketBox: Box2Abs;
   direction: Vec2;
+  // Those that are on bonds, when the group has them
+  unitBrackets: UnitBracket[] | null;
   lowerIndexText?: string | null;
   upperIndexText?: string | null;
   indexAttribute?: Record<string, string>;
@@ -95,10 +102,18 @@ class ReSGroup extends ReObject {
     this.render = remol.render;
     let set = this.render.paper.set();
     SGroup.bracketPos(sgroup, remol.molecule, remol, this.render);
-    const bracketBox = sgroup.bracketBox;
-    if (!bracketBox) {
+    if (!sgroup.bracketBox) {
       return set;
     }
+    const unitBrackets = getUnitBrackets(remol.molecule, sgroup);
+    if (unitBrackets) {
+      const [first, ...ends] = unitBrackets.flatMap(getBracketEnds);
+      sgroup.bracketBox = ends.reduce(
+        (box, end) => box.include(end),
+        new Box2Abs(first, first),
+      );
+    }
+    const bracketBox = sgroup.bracketBox;
     const direction = sgroup.bracketDirection;
     sgroup.areas = [bracketBox];
     if (sgroup.isExpanded()) {
@@ -108,6 +123,7 @@ class ReSGroup extends ReObject {
         sgroup,
         bracketBox,
         direction,
+        unitBrackets,
       };
       switch (sgroup.type) {
         case 'MUL': {
@@ -362,12 +378,17 @@ function SGroupdrawBrackets({
   sgroup,
   bracketBox,
   direction,
+  unitBrackets,
   lowerIndexText,
   upperIndexText,
   indexAttribute,
   superatomClass,
 }: SGroupdrawBracketsOptions): void {
-  const brackets = getBracketParameters(bracketBox, direction);
+  const brackets =
+    unitBrackets?.map(
+      ({ center, out, height }) =>
+        new BracketParams(center, out, getBracketWidth(bracketBox), height),
+    ) ?? getBracketParameters(bracketBox, direction);
   let rightBracketIndex = -1;
 
   for (let i = 0; i < brackets.length; ++i) {
@@ -603,10 +624,14 @@ function drawAttachedDat(restruct: ReStruct, sgroup: SGroup): RaphaelSet {
   return set;
 }
 
+function getBracketWidth(bracketBox: Box2Abs) {
+  return Math.min(0.25, bracketBox.sz().x * 0.3);
+}
+
 function getBracketParameters(bracketBox: Box2Abs, direction: Vec2) {
   const brackets: BracketParams[] = [];
   const bracketDirection = direction.rotateSC(1, 0);
-  const bracketWidth = Math.min(0.25, bracketBox.sz().x * 0.3);
+  const bracketWidth = getBracketWidth(bracketBox);
   const leftCenter = Vec2.lc2(
     direction,
     bracketBox.p0.x,

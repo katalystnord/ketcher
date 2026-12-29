@@ -25,13 +25,16 @@ import {
   checkOverlapping,
   fromSeveralSgroupAddition,
   fromSgroupAction,
+  fromSgroupAttributes,
   fromSgroupDeletion,
   FunctionalGroup,
+  hasBracketsOnBonds,
   SGroup,
   KetcherLogger,
 } from 'ketcher-core';
 
 import LassoHelper from './helper/lasso';
+import { RepeatingUnitHelper } from './helper/repeatingUnit';
 import { isEqual } from 'lodash/fp';
 import { selMerge } from './select/select.helpers';
 import type { Editor, Selection } from '../Editor';
@@ -56,11 +59,19 @@ const searchMaps = [
 class SGroupTool implements Tool {
   private readonly editor: Editor;
   private readonly lassoHelper: LassoHelper;
+  private readonly repeatingUnitHelper: RepeatingUnitHelper;
   isNotActiveTool: boolean | undefined;
 
   constructor(editor: Editor) {
     this.editor = editor;
     this.lassoHelper = new LassoHelper(1, editor, null);
+    this.repeatingUnitHelper = new RepeatingUnitHelper(editor, (bondId) => {
+      const bond = editor.render.ctab.molecule.bonds.get(bondId);
+      if (bond) {
+        editor.selection({ atoms: [bond.begin, bond.end], bonds: [bondId] });
+        void SGroupTool.sgroupDialog(editor, null);
+      }
+    });
 
     this.checkSelection();
   }
@@ -83,6 +94,11 @@ class SGroupTool implements Tool {
     selection = this.editor.selection(selection) ?? {};
     this.editor.rotateController.rerender();
     this.editor.update(true);
+
+    if (this.repeatingUnitHelper.addToSelectedBonds()) {
+      this.isNotActiveTool = true;
+      return;
+    }
 
     if (!selection.atoms) {
       return;
@@ -277,7 +293,9 @@ class SGroupTool implements Tool {
       return;
     }
 
-    if (!ci) {
+    if (ci?.map === 'bonds') {
+      this.repeatingUnitHelper.pressBond(ci.id);
+    } else if (!ci) {
       //  ci.type == 'Canvas'
       this.lassoHelper.begin(event);
     }
@@ -292,6 +310,7 @@ class SGroupTool implements Tool {
   }
 
   mouseleave(_event: MouseEvent) {
+    this.repeatingUnitHelper.mouseleave();
     if (this.lassoHelper.running()) {
       this.lassoHelper.end();
     }
@@ -682,6 +701,10 @@ class SGroupTool implements Tool {
   }
 
   mouseup(event) {
+    if (this.repeatingUnitHelper.mouseup(event)) {
+      return;
+    }
+
     const struct = this.editor.render.ctab;
     const molecule = struct.molecule;
     const functionalGroups = molecule.functionalGroups;
@@ -751,6 +774,7 @@ class SGroupTool implements Tool {
   }
 
   cancel() {
+    this.repeatingUnitHelper.cancel();
     if (this.lassoHelper.running()) {
       this.lassoHelper.end();
     }
@@ -822,6 +846,18 @@ class SGroupTool implements Tool {
         }
         const canReplaceExistingDataSg =
           sg?.getAttrs().context === newSg.attrs.context && !isQuerySGroup;
+
+        if (
+          id !== null &&
+          sg &&
+          hasBracketsOnBonds(sg) &&
+          newSg.type === sg.type
+        ) {
+          // The atoms next to the brackets are end groups, they stay as drawn.
+          editor.update(fromSgroupAttributes(restruct, id, newSg.attrs));
+          editor.selection(selection);
+          return;
+        }
 
         if (sg && canReplaceExistingDataSg) {
           const action = fromSeveralSgroupAddition(

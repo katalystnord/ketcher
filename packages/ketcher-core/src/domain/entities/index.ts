@@ -24,6 +24,7 @@ export * from './fragment';
 export * from './functionalGroup';
 export * from './halfBond';
 export * from './loop';
+export * from './repeatingUnit';
 export * from './rgroup';
 export * from './rgroupAttachmentPoint';
 export * from './rxnArrow';

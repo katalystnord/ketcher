@@ -8,7 +8,12 @@ import {
 } from 'application/render/renderers/constants';
 import { Scale } from 'domain/helpers';
 import { Box2Abs } from 'domain/entities/box2Abs';
-import { getBracketShape, SGroup, Vec2 } from 'domain/entities';
+import {
+  getBracketShape,
+  getUnitBrackets,
+  SGroup,
+  Vec2,
+} from 'domain/entities';
 import { getBracketPath } from 'application/render/bracketPath';
 import type { SGroupDrawingEntity } from 'domain/entities/SGroupDrawingEntity';
 import { SgContexts } from 'domain/constants/sgroup';
@@ -293,7 +298,16 @@ export class SGroupRenderer extends BaseRenderer {
     bracketBox: Box2Abs,
     { lowerIndexText, upperIndexText, indexAttribute }: DrawBracketsOptions,
   ): void {
-    const brackets = this.getBracketParameters(bracketBox);
+    const brackets: BracketParams[] =
+      getUnitBrackets(this.struct, this.sgroup)?.map(
+        ({ center, out, height }) => ({
+          center,
+          direction: out.rotateSC(1, 0),
+          angleDirection: out,
+          width: this.getBracketWidth(bracketBox),
+          height,
+        }),
+      ) ?? this.getBracketParameters(bracketBox);
     const rightBracket = brackets.reduce(
       (currentRightBracket, bracket) =>
         this.isMoreRightwardBracket(bracket, currentRightBracket)
@@ -324,10 +338,14 @@ export class SGroupRenderer extends BaseRenderer {
     );
   }
 
+  private getBracketWidth(bracketBox: Box2Abs): number {
+    return Math.min(0.25, bracketBox.sz().x * 0.3);
+  }
+
   private getBracketParameters(bracketBox: Box2Abs): BracketParams[] {
     const angleDirection = this.sgroup.bracketDirection;
     const bracketDirection = angleDirection.rotateSC(1, 0);
-    const bracketWidth = Math.min(0.25, bracketBox.sz().x * 0.3);
+    const bracketWidth = this.getBracketWidth(bracketBox);
     const leftCenter = Vec2.lc2(
       angleDirection,
       bracketBox.p0.x,

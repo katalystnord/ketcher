@@ -83,6 +83,7 @@ export interface KetSGroupAttachmentPointNode {
 export interface KetSGroupBracketsNode {
   opening?: { type?: string };
   closing?: { type?: string };
+  placement?: string;
 }
 
 export interface KetSGroupNode {

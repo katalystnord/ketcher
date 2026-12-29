@@ -23,3 +23,4 @@ export * from './template';
 export * from './text';
 export * from './utilities';
 export * from './highlight';
+export * from './repeatingUnit';

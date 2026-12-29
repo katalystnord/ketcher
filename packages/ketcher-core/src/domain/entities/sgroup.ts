@@ -91,6 +91,8 @@ interface SGroupData {
   class?: SUPERATOM_CLASS | string;
   // Square when absent, see bracketShape.ts
   brackets?: BracketShape;
+  // Around the atoms when absent, see repeatingUnit.ts
+  bracketPlacement?: string;
 }
 
 type AtomIdRemap = Record<number, number> | number[];

@@ -15,6 +15,7 @@
  ***************************************************************************/
 
 import { isBracketShape } from 'domain/entities/bracketShape';
+import { BRACKETS_ON_BONDS } from 'domain/entities/repeatingUnit';
 import { SGroup } from 'domain/entities/sgroup';
 import { Struct } from 'domain/entities/struct';
 import { Vec2 } from 'domain/entities/vec2';
@@ -183,6 +184,9 @@ export function sgroupToStruct(source: KetSGroupNode): SGroup {
     openingShape === source.brackets?.closing?.type
   ) {
     sgroup.data.brackets = openingShape;
+  }
+  if (source.brackets?.placement === BRACKETS_ON_BONDS) {
+    sgroup.data.bracketPlacement = BRACKETS_ON_BONDS;
   }
   return sgroup;
 }
