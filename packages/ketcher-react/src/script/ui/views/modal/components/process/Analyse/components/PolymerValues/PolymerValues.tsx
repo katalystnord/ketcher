@@ -68,9 +68,10 @@ function ChainValues({
     return showPart(chain.ends) + (chain.isOpen ? ' + *' : '');
   };
 
-  const weight = getChainWeight(chain, counts.map(Number)).toFixed(
-    decimalPlaces,
-  );
+  const weight = getChainWeight(
+    chain,
+    counts.map((count) => Math.max(Number(count), 0)),
+  ).toFixed(decimalPlaces);
   const weightTitle = t(`${PREFIX}.chainWeight`);
 
   const changeCount = (index: number, value: string) => {
@@ -80,9 +81,8 @@ function ChainValues({
   const changeWeight = (value: string) => {
     setTypedWeight(value);
     const count = getUnitCount(chain, Number(value));
-    if (count !== null) {
-      setCounts([String(Number(count.toFixed(2)))]);
-    }
+    // None fits a weight that is less than that of the end groups.
+    setCounts([count === null ? '' : String(Number(count.toFixed(2)))]);
   };
   const renderWeight = () => {
     if (chain.isUnknown) {

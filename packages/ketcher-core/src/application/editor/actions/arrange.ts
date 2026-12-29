@@ -2,6 +2,7 @@ import type { ReStruct } from 'application/render';
 import { type Struct, Vec2 } from 'domain/entities';
 import { followHeldArrows, getHeldArrowIds } from 'domain/entities/heldArrow';
 import { getMolecules } from 'domain/entities/polymerChain';
+import { getVisiblePosition } from 'domain/entities/repeatingUnit';
 import { IMAGE_KEY, MULTITAIL_ARROW_KEY } from 'domain/constants';
 import { Action } from './action';
 import { fromMultipleMove } from './fragment';
@@ -96,12 +97,13 @@ export function getPieces(struct: Struct, selection: ArrangeableItems) {
     const bond = struct.bonds.get(bondId);
     if (bond) selectedAtoms.add(bond.begin).add(bond.end);
   });
-  getMolecules(struct)
+  // Moving a part of an S-group moves all of it.
+  getMolecules(struct, () => true)
     .filter((molecule) => molecule.some((atomId) => selectedAtoms.has(atomId)))
     .forEach((atoms) =>
       addPiece(
         { atoms },
-        atoms.flatMap((atomId) => struct.atoms.get(atomId)?.pp ?? []),
+        atoms.map((atomId) => getVisiblePosition(struct, atomId)),
       ),
     );
 
@@ -115,6 +117,21 @@ export function getPieces(struct: Struct, selection: ArrangeableItems) {
       ),
   );
   return pieces;
+}
+
+/** With the texts of a molecule: data of S-groups, and stereo flags. */
+function withLabels(struct: Struct, items: ArrangeableItems) {
+  if (!items.atoms) {
+    return items;
+  }
+  const fragmentIds = new Set(
+    items.atoms.flatMap((atomId) => struct.atoms.get(atomId)?.fragment ?? []),
+  );
+  // Flags that nobody has moved are put beside their molecule anyway.
+  const enhancedFlags = [...fragmentIds].filter(
+    (id) => struct.frags.get(id)?.stereoFlagPosition,
+  );
+  return { ...items, enhancedFlags, sgroupData: [] };
 }
 
 function getAlignment(
@@ -146,19 +163,22 @@ export function fromArrangement(
   how: Arrangement,
 ): Action {
   const action = new Action();
-  const pieces = getPieces(restruct.molecule, selection);
+  const struct = restruct.molecule;
+  const pieces = getPieces(struct, selection);
   if (pieces.length < getLeastPieces(how)) {
     return action;
   }
 
   // On their way, molecules pass the arrows of others.
-  const getArrows = followHeldArrows(restruct.molecule);
+  const getArrows = followHeldArrows(struct);
   const putArrows = () =>
     action.mergeWith(fromArrowsReshaping(restruct, getArrows()));
   const min = pieces.map((piece) => piece.min).reduce((a, b) => Vec2.min(a, b));
   const max = pieces.map((piece) => piece.max).reduce((a, b) => Vec2.max(a, b));
   const move = (piece: Piece, shift: Vec2) =>
-    action.mergeWith(fromMultipleMove(restruct, piece.items, shift));
+    action.mergeWith(
+      fromMultipleMove(restruct, withLabels(struct, piece.items), shift),
+    );
 
   if (!isDistribution(how)) {
     pieces.forEach((piece) => move(piece, getAlignment(how, piece, min, max)));

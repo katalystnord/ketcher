@@ -91,6 +91,28 @@ describe('polymer chains', () => {
     );
   });
 
+  it('weighs ions in the brackets with the chain', () => {
+    const struct = createPolymer(['C', 'C', 'O', 'C'], []);
+    Object.assign(struct.atoms.get(2)!, { charge: -1 });
+    struct.bonds.delete(2);
+    Object.assign(struct.atoms.get(3)!, { label: 'Na', charge: 1 });
+    const sgroup = new SGroup(SGroup.TYPES.SRU);
+    sgroup.id = struct.sgroups.add(sgroup);
+    [1, 2, 3].forEach((id) => struct.atomAddToSGroup(sgroup.id, id));
+    struct.initNeighbors();
+    const chains = getPolymerChains(struct);
+    expect(chains).toHaveLength(1);
+    expect(chains[0].units[0].formula).toContain('Na');
+    expect(chains[0].units[0].formula).toContain('O');
+  });
+
+  it('weighs the whole chain that a part is selected of', () => {
+    const struct = createPolymer(['C', 'O', 'C', 'C'], [[[1, 2], 'n']]);
+    const other = struct.atoms.add(new Atom({ label: 'C' }));
+    expect(getPolymerChains(struct, [1])).toEqual(getPolymerChains(struct));
+    expect(getPolymerChains(struct, [other])).toEqual([]);
+  });
+
   it('gives nothing without units, and says when an atom has no weight', () => {
     expect(getPolymerChains(createPolymer(['C', 'C'], []))).toEqual([]);
     const struct = createPolymer(['C', 'A', 'C', 'C'], [[[1, 2], 'n']]);

@@ -11,15 +11,10 @@ import { useTranslation } from 'react-i18next';
 import { useAppContext } from 'src/hooks';
 import type Editor from 'src/script/editor';
 import styles from '../ContextMenu.module.less';
-import type {
-  MenuItemsProps,
-  SelectionContextMenuProps,
-} from '../contextMenu.types';
+import type { ContextMenuProps, MenuItemsProps } from '../contextMenu.types';
 
 /** Puts selected molecules, arrows and texts in line. */
-function AlignMenuItem(
-  props: Readonly<MenuItemsProps<SelectionContextMenuProps>>,
-) {
+function AlignMenuItem(props: Readonly<MenuItemsProps<ContextMenuProps>>) {
   const { t } = useTranslation(['components']);
   const { ketcherId } = useAppContext();
   const editor = ketcherProvider.getKetcher(ketcherId).editor as Editor;

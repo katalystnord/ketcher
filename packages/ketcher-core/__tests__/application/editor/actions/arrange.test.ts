@@ -5,7 +5,7 @@ import {
 } from 'application/editor/actions';
 import { Render, ReStruct } from 'application/render';
 import type { RenderOptions } from 'application/render/render.types';
-import { Atom, Bond, Struct, Vec2 } from 'domain/entities';
+import { Atom, Bond, SGroup, Struct, Vec2 } from 'domain/entities';
 
 /** Molecules of two atoms: where they begin, and their width. */
 function createRestruct(molecules: Array<[number, number, number]>): ReStruct {
@@ -61,6 +61,34 @@ describe('fromArrangement', () => {
     expect(getPositions(restruct, other)).toEqual(before[1]);
     undo.perform(restruct);
     expect(getPositions(restruct, axis)).toEqual(before[0]);
+  });
+
+  it('moves the ions and labels of one S-group together', () => {
+    const restruct = createRestruct(molecules);
+    const { molecule } = restruct;
+    const group = new SGroup(SGroup.TYPES.DAT);
+    group.id = molecule.sgroups.add(group);
+    group.pp = new Vec2(5, 5);
+    Object.assign(group.data, { attached: false, absolute: false });
+    [0, 2].forEach((id) => molecule.atomAddToSGroup(group.id, id));
+    const undo = fromArrangement(restruct, { atoms: [0, 2, 4] }, 'right');
+    expect(getPositions(restruct, 'x')).toEqual([6, 7, 8, 10, 9, 10]);
+    expect(group.pp.x).toBe(11);
+    undo.perform(restruct);
+    expect(getPositions(restruct, 'x')).toEqual([0, 1, 2, 4, 9, 10]);
+    expect(group.pp.x).toBe(5);
+  });
+
+  it('goes by what is seen of a collapsed group', () => {
+    const restruct = createRestruct(molecules);
+    const { molecule } = restruct;
+    const group = new SGroup(SGroup.TYPES.SUP);
+    group.id = molecule.sgroups.add(group);
+    group.setAttr('expanded', false);
+    [2, 3].forEach((id) => molecule.atomAddToSGroup(group.id, id));
+    const { position } = group.getContractedPosition(molecule);
+    fromArrangement(restruct, { atoms: [0, 2] }, 'left');
+    expect(getPositions(restruct, 'x')[2]).toBeCloseTo(2 - position.x);
   });
 
   it('needs three things for even distances', () => {

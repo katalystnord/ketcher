@@ -25,6 +25,11 @@ describe('PolymerValues', () => {
     type('chain-weight', '4446');
     expect(getValue('unit-count')).toBe('100');
     expect(getValue('chain-weight')).toBe('4446');
+    // Less than the end groups
+    type('chain-weight', '4');
+    expect(getValue('unit-count')).toBe('');
+    type('unit-count', '-3');
+    expect(getValue('chain-weight')).toBe('46.0');
   });
 
   it('starts with the number that is drawn', () => {

@@ -67,7 +67,16 @@ type HandleHotkeyOverItemProps = {
   dispatch: Dispatch;
 };
 
+/** Takes back the ring that the template tool shows where it would go. */
+function hideTemplatePreview(editor: Editor) {
+  const activeTool = editor.tool();
+  if (activeTool instanceof TemplateTool) {
+    activeTool.templatePreview?.hideConnectedPreview();
+  }
+}
+
 export function handleHotkeyOverItem(props: HandleHotkeyOverItemProps) {
+  hideTemplatePreview(props.editor);
   if (props.newAction.tool === 'eraser') {
     handleEraser(props);
   } else if (props.newAction.dialog) {
@@ -109,11 +118,6 @@ function handleEraser({
 }: HandleHotkeyOverItemProps) {
   const item = mapItemsToArrays(hoveredItem);
   const itemType = Object.keys(hoveredItem)[0];
-  const activeTool = editor.tool();
-
-  if (activeTool instanceof TemplateTool) {
-    activeTool.templatePreview?.hideConnectedPreview();
-  }
 
   if ([STRUCT_TYPE.atoms, STRUCT_TYPE.bonds].includes(itemType)) {
     void (async () => {
@@ -408,6 +412,7 @@ export async function growTwoMethyls(editor: Editor, dispatch: Dispatch) {
   )?.[0];
   if (hoveredItemId === undefined) return;
 
+  hideTemplatePreview(editor);
   const props = { hoveredItemId, newAction: {}, editor, dispatch };
   if (await isChangingFunctionalGroup(props, 'atoms')) {
     editor.update(fromTwoMethylsAddition(editor.render.ctab, hoveredItemId));

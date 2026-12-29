@@ -76,8 +76,14 @@ class PartBuilder {
   }
 }
 
-/** The atoms of each molecule. */
-export function getMolecules(struct: Struct): number[][] {
+/**
+ * The atoms of each molecule. S-groups can hold several together, such as the
+ * brackets around a salt.
+ */
+export function getMolecules(
+  struct: Struct,
+  isHoldingTogether: (sgroup: SGroup) => boolean = () => false,
+): number[][] {
   const neighbors = new Map<number, number[]>();
   // A haptic bond can end at a group of atoms.
   const getAtomIds = (endId: number) =>
@@ -89,6 +95,15 @@ export function getMolecules(struct: Struct): number[][] {
     ends.forEach((atomId) =>
       neighbors.set(atomId, [...(neighbors.get(atomId) ?? []), ...ends]),
     );
+  });
+
+  struct.sgroups.forEach((sgroup) => {
+    if (!isHoldingTogether(sgroup)) return;
+    const [first, ...others] = sgroup.atoms;
+    others.forEach((atomId) => {
+      neighbors.set(first, [...(neighbors.get(first) ?? []), atomId]);
+      neighbors.set(atomId, [...(neighbors.get(atomId) ?? []), first]);
+    });
   });
 
   const seen = new Set<number>();
@@ -164,8 +179,14 @@ function getChain(struct: Struct, molecule: number[]): PolymerChain | null {
   return { units, ends: ends.build(), isOpen, isUnknown };
 }
 
-/** The molecules of a structure that have repeating units. */
-export function getPolymerChains(struct: Struct): PolymerChain[] {
+/**
+ * The molecules that have repeating units. Of a selection these are the whole
+ * chains it is in, as a part of one is not a polymer.
+ */
+export function getPolymerChains(
+  struct: Struct,
+  selectedAtomIds: Iterable<number> = struct.atoms.keys(),
+): PolymerChain[] {
   const hasUnits = [...struct.sgroups.values()].some(
     ({ type }) => type === SGroup.TYPES.SRU,
   );
@@ -173,13 +194,21 @@ export function getPolymerChains(struct: Struct): PolymerChain[] {
     return [];
   }
 
-  const copy = struct.clone();
+  const copyIds = new Map<number, number>();
+  const copy = struct.clone(null, null, false, copyIds);
   // Those of atoms in collapsed groups may not have been calculated.
   copy.setImplicitHydrogen(undefined, true);
-  return getMolecules(copy).flatMap((molecule) => {
-    const chain = getChain(copy, molecule);
-    return chain ? [chain] : [];
-  });
+  const selected = new Set(
+    [...selectedAtomIds].map((atomId) => copyIds.get(atomId)),
+  );
+  // Ions in the brackets with a chain belong to it.
+  return getMolecules(copy, ({ type }) => type === SGroup.TYPES.SRU).flatMap(
+    (molecule) => {
+      const isSelected = molecule.some((atomId) => selected.has(atomId));
+      const chain = isSelected ? getChain(copy, molecule) : null;
+      return chain ? [chain] : [];
+    },
+  );
 }
 
 /** The weight of a chain with so many of each unit. */
