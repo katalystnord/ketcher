@@ -1,5 +1,6 @@
 import {
   Atom,
+  AttachmentGroup,
   Bond,
   type BracketShape,
   getBracketEnds,
@@ -76,6 +77,22 @@ describe('getUnitBetweenBonds', () => {
     const ring = createChain(5);
     addBond(ring, 0, 2);
     expect(getUnitBetweenBonds(ring, 0, 3)).toBeNull();
+  });
+
+  it('takes along a metal over atoms of the unit, but not by its bond', () => {
+    const struct = createChain(6);
+    const metal = struct.atoms.add(new Atom({ label: 'Fe', pp: new Vec2() }));
+    const group = new AttachmentGroup({ atomIds: [2, 3] });
+    const haptic = struct.bonds.add(
+      new Bond({
+        begin: struct.addAttachmentGroup(group),
+        end: metal,
+        type: Bond.PATTERN.TYPE.HAPTIC,
+      }),
+    );
+    expect(getUnitBetweenBonds(struct, 1, 3)).toEqual([2, 3, metal]);
+    expect(isRepeatingUnit(struct, [2, 3, metal])).toBe(true);
+    expect(getUnitBetweenBonds(struct, 1, haptic)).toBeNull();
   });
 
   it('gives the smaller part of a ring, or the one that is preferred', () => {
