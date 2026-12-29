@@ -1,7 +1,4 @@
-import {
-  type BracketShape,
-  getUnitBetweenBonds,
-} from 'domain/entities/repeatingUnit';
+import type { BracketShape } from 'domain/entities/repeatingUnit';
 import { SGroup } from 'domain/entities/sgroup';
 import type Restruct from 'application/render/restruct/restruct';
 import { xor } from 'lodash';
@@ -53,32 +50,4 @@ export function fromSgroupAtomsChange(
   const action = new Action();
   action.addOp(new SGroupAtomsReplace(sgroupId, atoms));
   return action.perform(restruct);
-}
-
-/** The atoms of a unit after its bracket went from one bond to another. */
-export function getUnitWithMovedBracket(
-  restruct: Restruct,
-  sgroupId: number,
-  fromBondId: number,
-  toBondId: number,
-): number[] | null {
-  const struct = restruct.molecule;
-  const atoms = new Set(struct.sgroups.get(sgroupId)?.atoms ?? []);
-  const otherBonds = [
-    ...struct.bonds.filter(
-      (bondId, { begin, end }) =>
-        atoms.has(begin) !== atoms.has(end) && bondId !== fromBondId,
-    ),
-  ];
-  if (otherBonds.length !== 1) {
-    return null;
-  }
-
-  const [otherBondId, { begin, end }] = otherBonds[0];
-  return getUnitBetweenBonds(
-    struct,
-    otherBondId,
-    toBondId,
-    atoms.has(begin) ? begin : end,
-  );
 }

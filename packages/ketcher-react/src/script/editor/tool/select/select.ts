@@ -41,6 +41,7 @@ import { isMergingToMacroMolecule } from '../helper/isMacroMolecule';
 import { atomLongtapEvent } from '../atom';
 import SGroupTool from '../sgroup';
 import { isOnSubscript } from '../../shared/closest';
+import { BracketDrag, findBracket } from '../../shared/unitBracket';
 import type { Editor, Selection } from '../../Editor';
 import { dropAndMerge } from '../helper/dropAndMerge';
 import { getGroupIdsFromItemArrays } from '../helper/getGroupIdsFromItems';
@@ -87,6 +88,9 @@ import {
 } from './select.types';
 import { createCopyOfSelected } from 'src/script/ui/action/createCopyOfSelected';
 
+// Beside this the bond under a bracket can be selected.
+const BRACKET_REACH_AT_BOND = 0.15;
+
 enum Direction {
   LEFT,
   TOP,
@@ -99,6 +103,7 @@ class SelectTool implements Tool {
   readonly #lassoHelper: LassoHelper;
   private readonly editor: Editor;
   private dragCtx: DragContext = null;
+  private bracketDrag: BracketDrag | null = null;
   private previousMouseMoveEvent?: PointerEvent;
   isMouseDown = false;
   isReadyForCopy = false;
@@ -134,7 +139,12 @@ class SelectTool implements Tool {
     const map = getMapsForClosestItem(
       this.#lassoHelper.fragment || event.altKey,
     );
-    const ci = this.editor.findItem(event, map, null);
+    const closestItem = this.editor.findItem(event, map, null);
+    const bracket = this.findBracket(event, closestItem);
+    const ci: ClosestItemWithMap | null = bracket
+      ? { map: 'sgroups', id: bracket.sgroupId, dist: 0 }
+      : closestItem;
+    this.bracketDrag = bracket && new BracketDrag(this.editor, event, bracket);
 
     const selected = {
       ...(ci?.map === 'atoms' && { atoms: [ci.id] }),
@@ -255,6 +265,16 @@ class SelectTool implements Tool {
     }
 
     if (dragCtx?.stopTapping) dragCtx.stopTapping();
+
+    if (this.bracketDrag) {
+      // The outline is that of the unit as it was.
+      editor.hover(null);
+      this.bracketDrag.move(event);
+      if (this.bracketDrag.isMoved) {
+        editor.selection(null);
+      }
+      return true;
+    }
 
     if (isArrowDragContext(dragCtx)) {
       if (dragCtx.action) {
@@ -386,7 +406,11 @@ class SelectTool implements Tool {
         const maps = getMapsForClosestItem(
           this.#lassoHelper.fragment || event.altKey,
         );
-        const item = editor.findItem(event, maps, null);
+        const closestItem = editor.findItem(event, maps, null);
+        const bracket = this.findBracket(event, closestItem);
+        const item: ClosestItemWithMap | null = bracket
+          ? { map: 'sgroups', id: bracket.sgroupId, dist: 0 }
+          : closestItem;
         let hoverTarget: HoverTarget | null = item;
         let cursorTarget: ClosestItemWithMap | null = item;
 
@@ -423,12 +447,21 @@ class SelectTool implements Tool {
         handleMovingPosibilityCursor(
           hoverTarget,
           this.editor.render.paper.canvas,
-          getItemCursor(this.editor.render, cursorTarget),
+          bracket ? 'grab' : getItemCursor(this.editor.render, cursorTarget),
         );
       }
     }
 
     return true;
+  }
+
+  /** A bracket that a drag from here takes along, without its atoms. */
+  private findBracket(event: PointerEvent, item: ClosestItemWithMap | null) {
+    const isForSomethingElse =
+      event.altKey || event.shiftKey || isControlKey(event);
+    return isForSomethingElse
+      ? null
+      : findBracket(this.editor, event, item, BRACKET_REACH_AT_BOND);
   }
 
   /** Whether this is a click on the n of a repeating unit, to change it. */
@@ -450,7 +483,10 @@ class SelectTool implements Tool {
       event,
       this.editor.render,
     );
-    return sgroup?.type === SGroup.TYPES.SRU && isOnSubscript(sgroup, position);
+    return (
+      sgroup?.type === SGroup.TYPES.SRU &&
+      isOnSubscript(this.editor.struct(), sgroup, position)
+    );
   }
 
   mouseup(event: PointerEvent) {
@@ -459,6 +495,14 @@ class SelectTool implements Tool {
     }
     this.isMouseDown = false;
     this.isReadyForCopy = false;
+
+    const { bracketDrag } = this;
+    this.bracketDrag = null;
+    if (bracketDrag?.isMoved) {
+      bracketDrag.finish();
+      this.dragCtx = null;
+      return;
+    }
 
     const editor = this.editor;
     const selected = editor.selection();
@@ -703,6 +747,9 @@ class SelectTool implements Tool {
 
   mouseleave() {
     if (this.dragCtx?.stopTapping) this.dragCtx.stopTapping();
+
+    this.bracketDrag?.finish();
+    this.bracketDrag = null;
 
     if (this.dragCtx?.action) {
       const action = this.dragCtx.action;

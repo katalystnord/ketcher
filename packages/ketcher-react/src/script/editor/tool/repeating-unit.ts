@@ -1,23 +1,24 @@
 import {
   type BracketShape,
   CoordinateTransformation,
-  Pile,
   canHaveBracketShape,
   checkOverlapping,
   fromRepeatingUnitAddition,
-  fromSgroupAtomsChange,
   fromSgroupAttributes,
-  getDistanceToBracket,
   getUnitBetweenBonds,
-  getUnitBrackets,
-  getUnitWithMovedBracket,
   isRepeatingUnit,
   SGroup,
-  Vec2,
 } from 'ketcher-core';
 import type { Editor } from '../Editor';
 import type { Tool } from './Tool';
+import SGroupTool from './sgroup';
+import { isOnSubscript } from '../shared/closest';
 import type { ClosestItemWithMap } from '../shared/closest.types';
+import {
+  type BracketAtCursor,
+  BracketDrag,
+  findBracket,
+} from '../shared/unitBracket';
 
 export const NO_UNIT_MESSAGE =
   'These two bonds do not enclose a repeating unit.';
@@ -29,14 +30,15 @@ const searchMaps = ['bonds', 'sgroups'];
  * Two clicks on bonds put a pair of brackets on them. A drag from one bond to
  * the other does so too, and so does a selection when the tool is chosen.
  * A click on a bracket gives it the shape of the tool, and a drag takes it to
- * another bond.
+ * another bond. A click on the n is to change it.
  */
 class RepeatingUnitTool implements Tool {
   private readonly editor: Editor;
   private readonly shape: BracketShape;
   private firstBondId: number | null = null;
   private pressed: ClosestItemWithMap | null = null;
-  private pressedBracketBondId: number | null = null;
+  private pressedBracket: BracketAtCursor | null = null;
+  private bracketDrag: BracketDrag | null = null;
   isNotActiveTool: boolean | undefined;
 
   constructor(editor: Editor, shape: BracketShape) {
@@ -79,46 +81,57 @@ class RepeatingUnitTool implements Tool {
   }
 
   mousemove(event: PointerEvent) {
-    const isBracketDragged = this.pressedBracketBondId !== null;
-    const item = isBracketDragged
-      ? this.editor.findItem(event, ['bonds'])
-      : this.find(event);
-    this.editor.hover(item, null, event);
+    if (this.bracketDrag) {
+      this.editor.hover(null);
+      this.bracketDrag.move(event);
+      return;
+    }
+    const item = this.find(event);
+    const bracket = findBracket(this.editor, event, item);
+    this.editor.hover(
+      bracket ? { map: 'sgroups', id: bracket.sgroupId } : item,
+      null,
+      event,
+    );
   }
 
   mousedown(event: PointerEvent) {
     this.pressed = this.find(event);
-    this.pressedBracketBondId =
-      this.pressed?.map === 'sgroups'
-        ? this.getBracketBond(this.pressed.id, event)
-        : null;
+    this.pressedBracket = findBracket(this.editor, event, this.pressed);
+    this.bracketDrag =
+      this.pressedBracket &&
+      new BracketDrag(this.editor, event, this.pressedBracket);
   }
 
   mouseup(event: PointerEvent) {
-    const { pressed, pressedBracketBondId } = this;
+    const { pressed, pressedBracket, bracketDrag } = this;
     this.pressed = null;
-    this.pressedBracketBondId = null;
+    this.pressedBracket = null;
+    this.bracketDrag = null;
+
+    bracketDrag?.move(event);
+    if (bracketDrag?.isMoved) {
+      bracketDrag.finish();
+      this.setFirstBond(null);
+      return;
+    }
+    if (pressedBracket && !this.isForBond(pressed, pressedBracket)) {
+      this.clickGroup(pressedBracket.sgroupId, event);
+      return;
+    }
     if (!pressed) {
       this.setFirstBond(null);
       return;
     }
 
     if (pressed.map === 'sgroups') {
-      const bondId = this.findBond(event);
-      const isMoved =
-        pressedBracketBondId !== null &&
-        bondId !== null &&
-        bondId !== pressedBracketBondId &&
-        this.find(event)?.map !== 'sgroups';
-      if (isMoved) {
-        this.moveBracket(pressed.id, pressedBracketBondId, bondId);
-      } else if (this.find(event)?.id === pressed.id) {
-        this.changeShape(pressed.id);
+      if (this.find(event)?.id === pressed.id) {
+        this.clickGroup(pressed.id, event);
       }
       return;
     }
 
-    const bondId = this.findBond(event);
+    const bondId = pressedBracket ? pressed.id : this.findBond(event);
     if (bondId === null) {
       return;
     }
@@ -129,12 +142,32 @@ class RepeatingUnitTool implements Tool {
     this.pickBond(bondId);
   }
 
+  /**
+   * Whether a click here is for the bond under the bracket: the next unit of a
+   * chain can start where this one ends.
+   */
+  private isForBond(
+    pressed: ClosestItemWithMap | null,
+    { sgroupId, isAtBond }: BracketAtCursor,
+  ): boolean {
+    const { data } = this.struct.sgroups.get(sgroupId) ?? {};
+    return (
+      isAtBond &&
+      pressed?.map === 'bonds' &&
+      (this.firstBondId !== null || data?.brackets === this.shape)
+    );
+  }
+
   mouseleave() {
+    // The cursor may come back with the button up, so it stays where it is.
+    this.bracketDrag?.finish();
     this.pressed = null;
-    this.pressedBracketBondId = null;
+    this.pressedBracket = null;
+    this.bracketDrag = null;
   }
 
   cancel() {
+    this.bracketDrag?.cancel();
     this.mouseleave();
     this.setFirstBond(null);
   }
@@ -173,6 +206,23 @@ class RepeatingUnitTool implements Tool {
     );
   }
 
+  private clickGroup(sgroupId: number, event: PointerEvent) {
+    const sgroup = this.struct.sgroups.get(sgroupId);
+    const position = CoordinateTransformation.pageToModel(
+      event,
+      this.editor.render,
+    );
+    if (
+      sgroup?.type === SGroup.TYPES.SRU &&
+      isOnSubscript(this.struct, sgroup, position)
+    ) {
+      this.editor.hover(null);
+      void SGroupTool.sgroupDialog(this.editor, sgroupId);
+    } else {
+      this.changeShape(sgroupId);
+    }
+  }
+
   private changeShape(sgroupId: number) {
     const sgroup = this.struct.sgroups.get(sgroupId);
     if (!sgroup || sgroup.data.brackets === this.shape) {
@@ -184,66 +234,6 @@ class RepeatingUnitTool implements Tool {
         brackets: this.shape,
       }),
     );
-  }
-
-  private moveBracket(sgroupId: number, fromBondId: number, toBondId: number) {
-    const restruct = this.editor.render.ctab;
-    const atoms = getUnitWithMovedBracket(
-      restruct,
-      sgroupId,
-      fromBondId,
-      toBondId,
-    );
-    if (!atoms) {
-      this.refuse(NO_UNIT_MESSAGE);
-    } else if (this.overlapsOthers(sgroupId, atoms)) {
-      this.refuse(OVERLAP_MESSAGE);
-    } else {
-      this.editor.hover(null);
-      this.editor.update(fromSgroupAtomsChange(restruct, sgroupId, atoms));
-    }
-  }
-
-  /** Whether another group would have only a part of these atoms. */
-  private overlapsOthers(sgroupId: number, atoms: number[]): boolean {
-    const unit = new Pile(atoms);
-    return [...this.struct.sgroups.values()].some((other) => {
-      if (other.id === sgroupId || SGroup.isDataSGroup(other)) {
-        return false;
-      }
-      const common = other.atoms.filter((atomId) => unit.has(atomId)).length;
-      return common > 0 && common < Math.min(unit.size, other.atoms.length);
-    });
-  }
-
-  /** The bond that the bracket under the cursor sits on. */
-  private getBracketBond(sgroupId: number, event: PointerEvent): number | null {
-    const { struct } = this;
-    const sgroup = struct.sgroups.get(sgroupId);
-    const brackets = sgroup && getUnitBrackets(struct, sgroup);
-    if (!brackets || !isRepeatingUnit(struct, sgroup.atoms)) {
-      return null;
-    }
-
-    const position = CoordinateTransformation.pageToModel(
-      event,
-      this.editor.render,
-    );
-    const [{ center }] = [...brackets].sort(
-      (a, b) =>
-        getDistanceToBracket(a, position) - getDistanceToBracket(b, position),
-    );
-    const atoms = new Pile(sgroup.atoms);
-    const crossingBonds = [...struct.bonds.entries()].filter(
-      ([, { begin, end }]) => atoms.has(begin) !== atoms.has(end),
-    );
-    const [closest] = crossingBonds
-      .map(([bondId, bond]) => ({
-        bondId,
-        distance: Vec2.dist(bond.getCenter(struct), center),
-      }))
-      .sort((a, b) => a.distance - b.distance);
-    return closest?.bondId ?? null;
   }
 
   private refuse(message: string) {

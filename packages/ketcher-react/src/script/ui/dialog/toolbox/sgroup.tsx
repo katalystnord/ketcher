@@ -22,7 +22,7 @@ import { Dialog, type DialogParams } from '../../views/components';
 import SDataFieldset from './SDataFieldset';
 import classes from './sgroup.module.less';
 import SGroupFieldset from './SGroupFieldset';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 
 interface SgroupFormResult {
   type: string;
@@ -55,6 +55,19 @@ function Sgroup({ formState, ...props }: Readonly<SgroupProps>) {
 
   const type = result.type;
   const availableSchemes = schemes;
+
+  // The n of a repeating unit is there to be typed over right away. This comes
+  // after the dialog has taken the focus, as effects of children go first.
+  useEffect(() => {
+    const timeoutId = setTimeout(() => {
+      const label = document.querySelector<HTMLInputElement>(
+        `.${classes.sgroup} input[name="subscript"]`,
+      );
+      label?.focus();
+      label?.select();
+    }, 0);
+    return () => clearTimeout(timeoutId);
+  }, []);
 
   const serialize = useMemo(
     () =>

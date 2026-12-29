@@ -50,7 +50,8 @@ function createEditor(struct: Struct) {
     render,
     hover: vi.fn(),
     errorHandler: vi.fn(),
-    update: (action: Action) => undo.push(action),
+    update: (action: Action, isPreview?: boolean) =>
+      isPreview || undo.push(action),
     selection: (value?: typeof selection) => {
       if (value !== undefined) selection = value;
       return selection;
@@ -100,7 +101,7 @@ function setup(length: number, shape: BracketShape = 'parenthetic') {
       [...atoms].sort((a, b) => a - b),
       data.brackets,
     ]);
-  return { struct, editor, undo, errors, middle, drag, click, getUnits };
+  return { tool, struct, editor, undo, errors, middle, drag, click, getUnits };
 }
 
 describe('RepeatingUnitTool', () => {
@@ -157,6 +158,47 @@ describe('RepeatingUnitTool', () => {
     redo.perform(editor.render.ctab);
     expect(getUnits()).toEqual([[[2, 3, 4, 5], 'parenthetic']]);
     expect(errors.errorHandler).not.toHaveBeenCalled();
+  });
+
+  it('takes a bracket along from its middle, to be let go anywhere', () => {
+    const { editor, undo, middle, drag, click, getUnits } = setup(8);
+    click(1);
+    click(3);
+    drag(middle(3), middle(5).add(new Vec2(0.2, 2)));
+    expect(getUnits()).toEqual([[[2, 3, 4, 5], 'parenthetic']]);
+    expect(undo).toHaveLength(2);
+    undo[1].perform(editor.render.ctab);
+    expect(getUnits()).toEqual([[[2, 3], 'parenthetic']]);
+  });
+
+  it('shows a bracket on its way, and leaves no trace when it comes back', () => {
+    const { tool, undo, middle, click, getUnits } = setup(8);
+    const at = (position: Vec2) => ({ position }) as unknown as PointerEvent;
+    click(1);
+    click(3);
+    tool.mousedown(at(middle(3)));
+    tool.mousemove(at(middle(4)));
+    expect(getUnits()).toEqual([[[2, 3, 4], 'parenthetic']]);
+    tool.mousemove(at(middle(3)));
+    tool.mouseup(at(middle(3)));
+    expect(getUnits()).toEqual([[[2, 3], 'parenthetic']]);
+    expect(undo).toHaveLength(1);
+  });
+
+  it('starts the next unit on the bond where one ends', () => {
+    const { click, getUnits } = setup(8);
+    [1, 3, 3, 5].forEach(click);
+    expect(getUnits()).toEqual([
+      [[2, 3], 'parenthetic'],
+      [[4, 5], 'parenthetic'],
+    ]);
+  });
+
+  it('keeps a bracket out of the middle of another unit', () => {
+    const { middle, drag, click, getUnits } = setup(9);
+    [0, 2, 4, 6].forEach(click);
+    drag(middle(2), middle(5));
+    expect(getUnits()[0]).toEqual([[1, 2, 3, 4], 'parenthetic']);
   });
 
   it('refuses units that overlap in part', () => {
