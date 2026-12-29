@@ -124,12 +124,30 @@ const toolActions: Record<string, ToolActionEntry> = {
     disabled: isFlipDisabled,
     hidden: (options) => isHidden(options, 'transform-flip-v'),
   },
+  sgroups: {
+    disabled: (editor) => editor.isMonomerCreationWizardActive,
+    hidden: (options) => isHidden(options, 'sgroups'),
+  },
   sgroup: {
     shortcut: 'Mod+g',
     title: 'toolbar:tools.sgroup',
     action: { tool: 'sgroup' },
     disabled: (editor) => editor.isMonomerCreationWizardActive,
     hidden: (options) => isHidden(options, 'sgroup'),
+  },
+  'sgroup-parenthetic': {
+    title: 'toolbar:tools.sgroupParentheses',
+    action: { tool: 'sgroup', opts: 'parenthetic' },
+    disabled: (editor) => editor.isMonomerCreationWizardActive,
+    hidden: (options) =>
+      isHidden(options, 'sgroup') || isHidden(options, 'sgroup-parenthetic'),
+  },
+  'sgroup-curly': {
+    title: 'toolbar:tools.sgroupCurly',
+    action: { tool: 'sgroup', opts: 'curly' },
+    disabled: (editor) => editor.isMonomerCreationWizardActive,
+    hidden: (options) =>
+      isHidden(options, 'sgroup') || isHidden(options, 'sgroup-curly'),
   },
   arrows: {
     disabled: (editor) => editor.isMonomerCreationWizardActive,

@@ -28,6 +28,7 @@ import {
   bondSpecial,
   bondStereo,
   mappingOptions,
+  sGroupOptions,
   rGroupOptions,
   selectOptions,
   shapeOptions,
@@ -181,7 +182,7 @@ const LeftToolbar = (props: Props) => {
           <Group
             className={classes.groupItem}
             items={[
-              { id: 'sgroup' },
+              { id: 'sgroups', options: sGroupOptions },
               { id: 'rgroup', options: rGroupOptions },
               { id: CREATE_MONOMER_TOOL_NAME },
             ]}

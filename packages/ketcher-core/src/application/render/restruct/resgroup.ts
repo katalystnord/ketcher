@@ -116,6 +116,7 @@ class ReSGroup extends ReObject {
     const bracketBox = sgroup.bracketBox;
     const direction = sgroup.bracketDirection;
     sgroup.areas = [bracketBox];
+    sgroup.labelArea = null;
     if (sgroup.isExpanded()) {
       const SGroupdrawBracketsOptions: SGroupdrawBracketsOptions = {
         set,
@@ -525,6 +526,11 @@ function SGroupdrawBrackets({
       t * bracketR.bracketAngleDirection.y,
     );
     set.push(indexPath);
+    if (isLowerText) {
+      sgroup.labelArea = Box2Abs.fromRelBox(
+        util.relBox(indexPath.getBBox()),
+      ).transform(Scale.canvasToModel, render.options);
+    }
   }
   if (lowerIndexText) {
     renderIndex(lowerIndexText, true, superatomClass);

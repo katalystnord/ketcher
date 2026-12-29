@@ -47,7 +47,9 @@ export const toolsMap: Record<string, ToolConstructorInterface> = {
   rgroupatom: RGroupAtomTool,
   select: SelectCommonTool,
   fragmentSelection: FragmentSelectionTool,
-  sgroup: SGroupTool,
+  sgroup: SGroupTool as unknown as ToolConstructorInterface,
+  // Cast to ToolConstructorInterface: constructor param types are narrower
+  // than `unknown[]`, but toolsMap only ever calls these with the correct args.
   // Cast to ToolConstructorInterface: constructor param types are narrower
   // than `unknown[]`, but toolsMap only ever calls these with the correct args.
   atom: AtomTool as unknown as ToolConstructorInterface,

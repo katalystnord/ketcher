@@ -204,6 +204,14 @@ describe('Bracket type of an S-Group', () => {
     expect(screen.getByRole('radio', { name: '{ }' })).toBeChecked();
   });
 
+  it('should be that of the tool when the type is changed', () => {
+    renderWithMockStore(<SGroup type="DAT" brackets="parenthetic" />);
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(screen.getByRole('option', { name: 'SRU polymer (n)' }));
+
+    expect(screen.getByRole('radio', { name: '( )' })).toBeChecked();
+  });
+
   it('should be kept in the form when it is changed', () => {
     const { store } = renderWithMockStore(<SGroup type="MUL" />);
     fireEvent.click(screen.getByRole('radio', { name: '( )' }));

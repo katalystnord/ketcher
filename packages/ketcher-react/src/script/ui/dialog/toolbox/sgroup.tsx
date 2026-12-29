@@ -56,6 +56,22 @@ function Sgroup({ formState, ...props }: Readonly<SgroupProps>) {
   const type = result.type;
   const availableSchemes = schemes;
 
+  // Groups with brackets start with those of the tool. The form keeps only what
+  // the type at hand has, so they have to come with the type.
+  const { brackets } = props;
+  const schema = useMemo(() => {
+    const { properties } = schemes[type];
+    return brackets && properties.brackets
+      ? {
+          ...schemes[type],
+          properties: {
+            ...properties,
+            brackets: { ...properties.brackets, default: brackets },
+          },
+        }
+      : schemes[type];
+  }, [type, brackets]);
+
   const serialize = useMemo(
     () =>
       type === 'DAT' && result.context && result.fieldName && result.fieldValue
@@ -83,7 +99,7 @@ function Sgroup({ formState, ...props }: Readonly<SgroupProps>) {
       params={props}
     >
       <Form
-        schema={schemes[type]}
+        schema={schema}
         init={props}
         result={formState.result}
         errors={formState.errors as Record<string, string>}

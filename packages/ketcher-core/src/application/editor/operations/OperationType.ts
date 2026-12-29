@@ -32,6 +32,7 @@ export const OperationType = Object.freeze({
   S_GROUP_ATTACHMENT_POINT_REMOVE: 'Remove attachment point from s-group',
   S_GROUP_ATOM_ADD: 'Add atom to s-group',
   S_GROUP_ATOM_REMOVE: 'Remove atom from s-group',
+  S_GROUP_ATOMS_REPLACE: 'Replace atoms of s-group',
   S_GROUP_ATTR: 'Set s-group attribute',
   S_GROUP_CREATE: 'Create s-group',
   S_GROUP_DELETE: 'Delete s-group',

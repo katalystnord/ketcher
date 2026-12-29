@@ -8,6 +8,12 @@ const rGroupOptions: ToolbarItem[] = makeItems([
   'rgroup-attpoints',
 ]);
 
+const sGroupOptions: ToolbarItem[] = makeItems([
+  'sgroup',
+  'sgroup-parenthetic',
+  'sgroup-curly',
+]);
+
 const shapeOptions: ToolbarItem[] = makeItems([
   'shape-ellipse',
   'shape-rectangle',
@@ -53,6 +59,7 @@ const mappingOptions: ToolbarItem[] = makeItems([
 
 export {
   rGroupOptions,
+  sGroupOptions,
   shapeOptions,
   selectOptions,
   arrowsOptions,

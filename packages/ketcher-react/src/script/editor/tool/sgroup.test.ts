@@ -3,6 +3,7 @@ import {
   type Action,
   Atom,
   Bond,
+  type BracketShape,
   Render,
   type RenderOptions,
   ReStruct,
@@ -95,23 +96,24 @@ vi.mock('ketcher-core', async (importOriginal) => ({
   },
 }));
 
-function setup(length: number) {
+function setup(length: number, shape: BracketShape = 'parenthetic') {
   const struct = createChain(length);
   const { editor, undo, errors, sgroupEdit } = createEditor(struct);
-  const tool = new SGroupTool(editor);
+  const tool = new SGroupTool(editor, shape);
   const middle = (bondId: number) =>
     struct.bonds.get(bondId)?.getCenter(struct) as Vec2;
-  const drag = (from: Vec2, to: Vec2) => {
-    tool.mousedown({ position: from } as unknown as PointerEvent);
-    tool.mouseup({ position: to } as unknown as PointerEvent);
+  const drag = (from: Vec2, to: Vec2, dragTool = tool) => {
+    dragTool.mousedown({ position: from } as unknown as PointerEvent);
+    dragTool.mouseup({ position: to } as unknown as PointerEvent);
   };
   const click = (bondId: number) => drag(middle(bondId), middle(bondId));
   const getUnits = () =>
     [...struct.sgroups.values()].map(({ atoms, data }: SGroup) => [
       [...atoms].sort((a, b) => a - b),
-      data.bracketPlacement,
+      data.brackets,
     ]);
   return {
+    tool,
     struct,
     editor,
     undo,
@@ -130,7 +132,7 @@ describe('SGroupTool', () => {
     click(0);
     expect(editor.selection()).toEqual({ bonds: [0] });
     click(2);
-    expect(getUnits()).toEqual([[[1, 2], 'bonds']]);
+    expect(getUnits()).toEqual([[[1, 2], 'parenthetic']]);
     expect(editor.selection()).toBeNull();
     expect([...struct.atoms.values()].map(({ label }) => label)).toEqual([
       'C',
@@ -146,14 +148,26 @@ describe('SGroupTool', () => {
   it('makes one with a drag', () => {
     const { middle, drag, getUnits } = setup(6);
     drag(middle(0), middle(4));
-    expect(getUnits()).toEqual([[[1, 2, 3, 4], 'bonds']]);
+    expect(getUnits()).toEqual([[[1, 2, 3, 4], 'parenthetic']]);
   });
 
   it('makes one from two selected bonds when it is chosen', () => {
     const { editor, getUnits } = setup(6);
     editor.selection({ bonds: [1, 3] });
-    expect(new SGroupTool(editor).isNotActiveTool).toBe(true);
-    expect(getUnits()).toEqual([[[2, 3], 'bonds']]);
+    expect(new SGroupTool(editor, 'curly').isNotActiveTool).toBe(true);
+    expect(getUnits()).toEqual([[[2, 3], 'curly']]);
+  });
+
+  it('asks what to make of selected atoms, with its own brackets', () => {
+    const { editor, sgroupEdit, getUnits } = setup(6);
+    editor.selection({ atoms: [2, 3] });
+    expect(new SGroupTool(editor, 'curly').isNotActiveTool).toBe(true);
+    expect(sgroupEdit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        attrs: expect.objectContaining({ brackets: 'curly' }),
+      }),
+    );
+    expect(getUnits()).toEqual([]);
   });
 
   it('opens the dialog with two clicks on the same bond', () => {
@@ -166,8 +180,8 @@ describe('SGroupTool', () => {
     expect(getUnits()).toEqual([]);
   });
 
-  it('opens the dialog of a group with a click on its bracket', () => {
-    const { sgroupEdit, middle, drag, click } = setup(6);
+  it('opens the dialog of a group whose brackets have the shape already', () => {
+    const { sgroupEdit, middle, drag, click, getUnits } = setup(6);
     click(1);
     click(3);
     const onBracket = middle(3).add(new Vec2(0, 0.35));
@@ -175,6 +189,56 @@ describe('SGroupTool', () => {
     expect(sgroupEdit).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'SRU' }),
     );
+    expect(getUnits()).toEqual([[[2, 3], 'parenthetic']]);
+  });
+
+  it('changes the shape with a click on a bracket', () => {
+    const { editor, middle, drag, click, getUnits } = setup(6);
+    click(1);
+    click(3);
+    const square = new SGroupTool(editor, 'square');
+    const onBracket = middle(3).add(new Vec2(0, 0.35));
+    drag(onBracket, onBracket, square);
+    expect(getUnits()).toEqual([[[2, 3], 'square']]);
+  });
+
+  it('takes a bracket to another bond with a drag, and back with undo', () => {
+    const { editor, undo, errors, middle, drag, click, getUnits } = setup(8);
+    click(1);
+    click(3);
+    const onBracket = middle(3).add(new Vec2(0, 0.35));
+    drag(onBracket, middle(5));
+    expect(getUnits()).toEqual([[[2, 3, 4, 5], 'parenthetic']]);
+    const redo = undo[1].perform(editor.render.ctab);
+    expect(getUnits()).toEqual([[[2, 3], 'parenthetic']]);
+    redo.perform(editor.render.ctab);
+    expect(getUnits()).toEqual([[[2, 3, 4, 5], 'parenthetic']]);
+    expect(errors.errorHandler).not.toHaveBeenCalled();
+  });
+
+  it('takes a bracket along from its middle, to be let go anywhere', () => {
+    const { editor, undo, middle, drag, click, getUnits } = setup(8);
+    click(1);
+    click(3);
+    drag(middle(3), middle(5).add(new Vec2(0.2, 2)));
+    expect(getUnits()).toEqual([[[2, 3, 4, 5], 'parenthetic']]);
+    expect(undo).toHaveLength(2);
+    undo[1].perform(editor.render.ctab);
+    expect(getUnits()).toEqual([[[2, 3], 'parenthetic']]);
+  });
+
+  it('shows a bracket on its way, and leaves no trace when it comes back', () => {
+    const { tool, undo, middle, click, getUnits } = setup(8);
+    const at = (position: Vec2) => ({ position }) as unknown as PointerEvent;
+    click(1);
+    click(3);
+    tool.mousedown(at(middle(3)));
+    tool.mousemove(at(middle(4)));
+    expect(getUnits()).toEqual([[[2, 3, 4], 'parenthetic']]);
+    tool.mousemove(at(middle(3)));
+    tool.mouseup(at(middle(3)));
+    expect(getUnits()).toEqual([[[2, 3], 'parenthetic']]);
+    expect(undo).toHaveLength(1);
   });
 
   it('keeps the brackets on the bonds when the group is edited', async () => {
@@ -189,16 +253,26 @@ describe('SGroupTool', () => {
     expect(editor.render.ctab.molecule.sgroups.get(0)?.data.subscript).toBe(
       'm',
     );
-    expect(getUnits()).toEqual([[[2, 3], 'bonds']]);
+    expect(getUnits()).toEqual([[[2, 3], 'parenthetic']]);
+    expect(
+      editor.render.ctab.molecule.sgroups.get(0)?.data.bracketPlacement,
+    ).toBe('bonds');
   });
 
   it('starts the next unit on the bond where one ends', () => {
     const { click, getUnits } = setup(8);
     [1, 3, 3, 5].forEach(click);
     expect(getUnits()).toEqual([
-      [[2, 3], 'bonds'],
-      [[4, 5], 'bonds'],
+      [[2, 3], 'parenthetic'],
+      [[4, 5], 'parenthetic'],
     ]);
+  });
+
+  it('keeps a bracket out of the middle of another unit', () => {
+    const { middle, drag, click, getUnits } = setup(9);
+    [0, 2, 4, 6].forEach(click);
+    drag(middle(2), middle(5));
+    expect(getUnits()[0]).toEqual([[1, 2, 3, 4], 'parenthetic']);
   });
 
   it('refuses units that overlap in part', () => {

@@ -18,6 +18,8 @@ import {
   type ReStruct,
   type ImageReferencePositionInfo,
   type RenderOptions,
+  type SGroup,
+  type Struct,
   type UnitBracket,
   getDistanceToBracket,
   getUnitBrackets,
@@ -53,6 +55,7 @@ type FindMapFn = (
 const SELECTION_DISTANCE_COEFFICIENT = 0.4;
 const SELECTION_WITHIN_TEXT = 0;
 const BRACKET_DISTANCE = 0.2;
+const SUBSCRIPT_REACH = 0.25;
 const SELECTION_DISTANCE_COEFFICIENT_FOR_ATTACHMENT_GROUP = 0.5;
 
 const findMaps: Record<string, FindMapFn> = {
@@ -585,6 +588,38 @@ function getDistanceToBrackets(
   return !isAtBond && dist < BRACKET_DISTANCE ? dist : null;
 }
 
+/** How far this is from the text by the last bracket, such as an n. */
+function getDistanceToSubscript({ labelArea }: SGroup, pos: Vec2): number {
+  if (!labelArea) {
+    return Infinity;
+  }
+  const { p0, p1 } = labelArea;
+  return Vec2.dist(
+    pos,
+    new Vec2(
+      clampCoordinate(pos.x, p0.x, p1.x),
+      clampCoordinate(pos.y, p0.y, p1.y),
+    ),
+  );
+}
+
+/**
+ * Whether this is on that text, or as good as: it is a small one to hit. The
+ * bracket is right beside it, so it has to be closer than that.
+ */
+export function isOnSubscript(
+  struct: Struct,
+  sgroup: SGroup,
+  pos: Vec2,
+): boolean {
+  const distance = getDistanceToSubscript(sgroup, pos);
+  const brackets = getUnitBrackets(struct, sgroup) ?? [];
+  return (
+    distance < SUBSCRIPT_REACH &&
+    brackets.every((bracket) => getDistanceToBracket(bracket, pos) > distance)
+  );
+}
+
 function findClosestSGroup(restruct: ReStruct, pos: Vec2) {
   let ret: number | null = null;
   let minDist = SELECTION_DISTANCE_COEFFICIENT;
@@ -604,6 +639,15 @@ function findClosestSGroup(restruct: ReStruct, pos: Vec2) {
         }
       }
 
+      return;
+    }
+
+    if (sg.type === 'SRU' && isOnSubscript(restruct.molecule, sg, pos)) {
+      const dist = getDistanceToSubscript(sg, pos);
+      if (ret === null || dist < minDist) {
+        ret = sgid;
+        minDist = dist;
+      }
       return;
     }
 

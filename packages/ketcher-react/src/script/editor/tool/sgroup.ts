@@ -18,6 +18,7 @@ import {
   type Pool,
   type Atom,
   type Bond,
+  type BracketShape,
   type Struct,
   type ReStruct,
   Pile,
@@ -59,18 +60,25 @@ const searchMaps = [
 class SGroupTool implements Tool {
   private readonly editor: Editor;
   private readonly lassoHelper: LassoHelper;
+  private readonly shape: BracketShape;
   private readonly repeatingUnitHelper: RepeatingUnitHelper;
   isNotActiveTool: boolean | undefined;
 
-  constructor(editor: Editor) {
+  constructor(editor: Editor, shape: BracketShape = 'square') {
     this.editor = editor;
+    this.shape = shape;
     this.lassoHelper = new LassoHelper(1, editor, null);
-    this.repeatingUnitHelper = new RepeatingUnitHelper(editor, (bondId) => {
-      const bond = editor.render.ctab.molecule.bonds.get(bondId);
-      if (bond) {
-        editor.selection({ atoms: [bond.begin, bond.end], bonds: [bondId] });
-        void SGroupTool.sgroupDialog(editor, null);
-      }
+    this.repeatingUnitHelper = new RepeatingUnitHelper(editor, shape, {
+      openForBond: (bondId) => {
+        const bond = editor.render.ctab.molecule.bonds.get(bondId);
+        if (bond) {
+          editor.selection({ atoms: [bond.begin, bond.end], bonds: [bondId] });
+          void SGroupTool.sgroupDialog(editor, null, shape);
+        }
+      },
+      openForGroup: (sgroupId) => {
+        void SGroupTool.sgroupDialog(editor, sgroupId);
+      },
     });
 
     this.checkSelection();
@@ -191,12 +199,15 @@ class SGroupTool implements Tool {
       return;
     }
 
-    SGroupTool.sgroupDialog(this.editor, id);
+    SGroupTool.sgroupDialog(this.editor, id, this.shape);
     this.isNotActiveTool = true;
   }
 
-  mousedown(event: MouseEvent) {
+  mousedown(event: PointerEvent) {
     const ci = this.editor.findItem(event, searchMaps);
+    if (this.repeatingUnitHelper.pressBracket(event, ci)) {
+      return;
+    }
     const struct = this.editor.render.ctab;
     const sgroups = struct.sgroups;
     const molecule = struct.molecule;
@@ -305,7 +316,10 @@ class SGroupTool implements Tool {
     if (this.lassoHelper.running()) {
       this.editor.selection(this.lassoHelper.addPoint(event));
     } else {
-      this.editor.hover(this.editor.findItem(event, searchMaps), null, event);
+      const item = this.editor.findItem(event, searchMaps);
+      if (!this.repeatingUnitHelper.mousemove(event, item)) {
+        this.editor.hover(item, null, event);
+      }
     }
   }
 
@@ -770,7 +784,7 @@ class SGroupTool implements Tool {
     }
 
     this.editor.selection(selection);
-    SGroupTool.sgroupDialog(this.editor, id);
+    SGroupTool.sgroupDialog(this.editor, id, this.shape);
   }
 
   cancel() {
@@ -781,7 +795,12 @@ class SGroupTool implements Tool {
     this.editor.selection(null);
   }
 
-  static async sgroupDialog(editor: Editor, id: number | null) {
+  /** For a new group the brackets are of this shape, until another is chosen. */
+  static async sgroupDialog(
+    editor: Editor,
+    id: number | null,
+    brackets?: BracketShape,
+  ) {
     const restruct = editor.render.ctab;
     const struct = restruct.molecule;
     const selection = editor.selection() ?? {};
@@ -814,6 +833,7 @@ class SGroupTool implements Tool {
     } else {
       attrs = {
         context: getContextBySelection(restruct, selection),
+        ...(brackets && { brackets }),
       };
     }
 
