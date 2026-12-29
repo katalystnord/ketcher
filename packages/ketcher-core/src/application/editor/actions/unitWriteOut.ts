@@ -35,9 +35,19 @@ import { flipBonds } from './rotate';
 
 /** More units than this are of no use in a drawing. */
 export const MAX_WRITTEN_UNITS = 200;
+/** Nor are drawings of more atoms than this. */
+const MAX_WRITTEN_ATOMS = 20_000;
 
 /** Why a repeating unit cannot be written out. */
-export type UnitProblem = 'noUnit' | 'ring' | 'differentBonds' | 'unknownOrder';
+export type UnitProblem =
+  | 'noUnit'
+  | 'ring'
+  | 'differentBonds'
+  | 'unknownOrder'
+  | 'haptic'
+  | 'monomers'
+  | 'wedges'
+  | 'tooLarge';
 
 /** Turning, or mirroring, from one place to another. */
 interface Placing {
@@ -105,17 +115,75 @@ function getBonds(struct: Struct, sgroupId: number): [BondOut, BondOut] | null {
   return isPlain && bondsOut.length === 2 ? [bondsOut[0], bondsOut[1]] : null;
 }
 
+const { TYPE, STEREO } = Bond.PATTERN;
+
+/** The wedge that an atom has on this bond, if it has one. */
+const getWedge = (bond: Bond | undefined, atomId: number): number =>
+  bond?.type === TYPE.SINGLE &&
+  bond.begin === atomId &&
+  [STEREO.UP, STEREO.DOWN, STEREO.EITHER].includes(bond.stereo)
+    ? bond.stereo
+    : STEREO.NONE;
+
+function getMirrored(stereo: number): number {
+  if (stereo === STEREO.UP) return STEREO.DOWN;
+  return stereo === STEREO.DOWN ? STEREO.UP : stereo;
+}
+
+/** The wedges of both ends of the unit, and the one of the atom after it. */
+function getWedges(struct: Struct, [first, last]: [BondOut, BondOut]) {
+  const [firstBond, lastBond] = [first, last].map(({ bondId }) =>
+    struct.bonds.get(bondId),
+  );
+  return {
+    start: getWedge(firstBond, first.inside),
+    end: getWedge(lastBond, last.inside),
+    tail: getWedge(lastBond, last.outside),
+  };
+}
+
+/** Whether two atoms would need the wedge of the one bond between them. */
+function haveWedgesClash(
+  struct: Struct,
+  bonds: [BondOut, BondOut],
+  isFlipping: boolean,
+  count: number,
+): boolean {
+  if (count < 2) {
+    return false;
+  }
+  const { start, end, tail } = getWedges(struct, bonds);
+  const isEndTurned = isFlipping && count % 2 === 0;
+  if (tail && (isEndTurned ? start : end)) {
+    return true;
+  }
+  return isFlipping
+    ? Boolean(end) || (count > 2 && Boolean(start))
+    : Boolean(start && end);
+}
+
+/** Why a unit cannot be written out at all, or not so many times. */
 export function getUnitProblem(
   struct: Struct,
   sgroupId: number,
+  count = 1,
 ): UnitProblem | null {
   const bonds = getBonds(struct, sgroupId);
   if (!bonds) {
     return 'noUnit';
   }
   const [first, last] = bonds;
-  if (struct.sgroups.get(sgroupId)?.data.connectivity === 'eu') {
+  const sgroup = struct.sgroups.get(sgroupId);
+  const connectivity = sgroup?.data.connectivity;
+  const unit = new Set(sgroup?.atoms);
+  if (connectivity === 'eu') {
     return 'unknownOrder';
+  }
+  const isHaptic = [...struct.attachmentGroups.values()].some(({ atomIds }) =>
+    atomIds.some((atomId) => unit.has(atomId)),
+  );
+  if (isHaptic) {
+    return 'haptic';
   }
   if (
     struct.bonds.get(first.bondId)?.type !== struct.bonds.get(last.bondId)?.type
@@ -123,7 +191,17 @@ export function getUnitProblem(
     return 'differentBonds';
   }
   const tail = getConnectedAtoms(struct, last.outside, [last.bondId]);
-  return tail.has(first.outside) || tail.has(last.inside) ? 'ring' : null;
+  if (tail.has(first.outside) || tail.has(last.inside)) {
+    return 'ring';
+  }
+  // They would have to be turned and mirrored in the library's own way.
+  if ([...tail].some((atomId) => struct.isAtomFromMacromolecule(atomId))) {
+    return 'monomers';
+  }
+  if (haveWedgesClash(struct, bonds, connectivity === 'hh', count)) {
+    return 'wedges';
+  }
+  return unit.size * count > MAX_WRITTEN_ATOMS ? 'tooLarge' : null;
 }
 
 /** Performs operations one by one, as each needs the ids of those before. */
@@ -199,7 +277,12 @@ export function fromUnitWriteOut(
   const sgroup = struct.sgroups.get(sgroupId);
   const bonds = getBonds(struct, sgroupId);
   const lastBond = struct.bonds.get(bonds?.[1].bondId ?? -1)?.clone();
-  if (!sgroup || !bonds || !lastBond || getUnitProblem(struct, sgroupId)) {
+  if (
+    !sgroup ||
+    !bonds ||
+    !lastBond ||
+    getUnitProblem(struct, sgroupId, count)
+  ) {
     return new Action();
   }
 
@@ -241,30 +324,26 @@ export function fromUnitWriteOut(
     )
     .map(([id]) => id);
 
+  const wedges = getWedges(struct, bonds);
   const tail = getConnectedAtoms(struct, last.outside, [last.bondId]);
   steps.run(new BondDelete(last.bondId));
 
-  const getStereo = ({ type, stereo }: Bond, isMirrored: boolean) => {
-    const { UP, DOWN } = Bond.PATTERN.STEREO;
-    if (!isMirrored || type !== Bond.PATTERN.TYPE.SINGLE) return stereo;
-    if (stereo === UP) return DOWN;
-    return stereo === DOWN ? UP : stereo;
+  const addBond = (bond: Bond, begin: number, end: number, stereo: number) =>
+    steps.run(new BondAdd(begin, end, Object.assign(bond.clone(), { stereo })));
+  /** Each end comes with its wedge, as it is where that end is now. */
+  interface End {
+    atomId: number;
+    wedge: number;
+  }
+  const join = (inner: End, outer: End) => {
+    const isFromInner =
+      inner.wedge || outer.wedge
+        ? Boolean(inner.wedge)
+        : lastBond.begin === last.inside;
+    const [from, to] = isFromInner ? [inner, outer] : [outer, inner];
+    const stereo = lastBond.type === TYPE.SINGLE ? from.wedge : lastBond.stereo;
+    addBond(lastBond, from.atomId, to.atomId, stereo);
   };
-  const addBond = (
-    bond: Bond,
-    begin: number,
-    end: number,
-    isMirrored: boolean,
-  ) => {
-    const copy = Object.assign(bond.clone(), {
-      stereo: getStereo(bond, isMirrored),
-    });
-    steps.run(new BondAdd(begin, end, copy));
-  };
-  const join = (inner: number, outer: number, isMirrored: boolean) =>
-    lastBond.begin === last.inside
-      ? addBond(lastBond, inner, outer, isMirrored)
-      : addBond(lastBond, outer, inner, isMirrored);
 
   // The last of the placings comes first.
   let place = (position: Vec2) => position;
@@ -275,9 +354,11 @@ export function fromUnitWriteOut(
     isMirrored = isMirrored !== placing.isMirrored;
   };
 
+  const seen = (stereo: number) => (isMirrored ? getMirrored(stereo) : stereo);
+
   const onward = getOnward(before, after);
   const added: number[] = [];
-  let end = last.inside;
+  let end: End = { atomId: last.inside, wedge: wedges.end };
   for (let n = 1; n < count; n++) {
     const isTurned = isFlipping && n % 2 === 1;
     if (isFlipping) {
@@ -293,10 +374,17 @@ export function fromUnitWriteOut(
     const getCopy = (atomId: number) => atomIds.get(atomId) as number;
     added.push(...atomIds.values());
     unitBonds.forEach((bond) =>
-      addBond(bond, getCopy(bond.begin), getCopy(bond.end), isMirrored),
+      addBond(
+        bond,
+        getCopy(bond.begin),
+        getCopy(bond.end),
+        bond.type === TYPE.SINGLE ? seen(bond.stereo) : bond.stereo,
+      ),
     );
-    join(end, getCopy(isTurned ? last.inside : first.inside), isMirrored);
-    end = getCopy(isTurned ? first.inside : last.inside);
+    const start = { atomId: getCopy(first.inside), wedge: seen(wedges.start) };
+    const finish = { atomId: getCopy(last.inside), wedge: seen(wedges.end) };
+    join(end, isTurned ? finish : start);
+    end = isTurned ? start : finish;
 
     outerGroupIds.forEach((id) =>
       atomIds.forEach((copyId) => steps.run(new SGroupAtomAdd(id, copyId))),
@@ -323,7 +411,7 @@ export function fromUnitWriteOut(
     addPlacing(getTurned(after, [before[1], before[0]]));
   }
   moveTail(steps, struct, tail, place, isMirrored);
-  join(end, last.outside, isMirrored);
+  join(end, { atomId: last.outside, wedge: seen(wedges.tail) });
   steps.run(new CalcImplicitH([...unit, ...added, last.outside]));
   steps.run(new FragmentStereoFlag(unitAtoms[0].atom.fragment));
   steps.action.operations.reverse();

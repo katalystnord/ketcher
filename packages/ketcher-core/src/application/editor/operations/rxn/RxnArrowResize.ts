@@ -95,9 +95,7 @@ export class RxnArrowResize extends Base {
         current.x = previousPos1.x;
         item.pos[1].y = anchor.y = current.y;
         current.y = previousPos1.y;
-      }
-
-      if (
+      } else if (
         /**
                  (anchor)
           (pos[0])   o

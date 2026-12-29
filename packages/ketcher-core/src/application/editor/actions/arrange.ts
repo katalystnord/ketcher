@@ -1,10 +1,11 @@
 import type { ReStruct } from 'application/render';
 import { type Struct, Vec2 } from 'domain/entities';
-import { getHeldArrowIds } from 'domain/entities/heldArrow';
+import { followHeldArrows, getHeldArrowIds } from 'domain/entities/heldArrow';
 import { getMolecules } from 'domain/entities/polymerChain';
 import { IMAGE_KEY, MULTITAIL_ARROW_KEY } from 'domain/constants';
 import { Action } from './action';
 import { fromMultipleMove } from './fragment';
+import { fromArrowsReshaping } from './reaction';
 
 export const ARRANGEMENTS = [
   'left',
@@ -150,6 +151,10 @@ export function fromArrangement(
     return action;
   }
 
+  // On their way, molecules pass the arrows of others.
+  const getArrows = followHeldArrows(restruct.molecule);
+  const putArrows = () =>
+    action.mergeWith(fromArrowsReshaping(restruct, getArrows()));
   const min = pieces.map((piece) => piece.min).reduce((a, b) => Vec2.min(a, b));
   const max = pieces.map((piece) => piece.max).reduce((a, b) => Vec2.max(a, b));
   const move = (piece: Piece, shift: Vec2) =>
@@ -157,7 +162,7 @@ export function fromArrangement(
 
   if (!isDistribution(how)) {
     pieces.forEach((piece) => move(piece, getAlignment(how, piece, min, max)));
-    return action;
+    return putArrows();
   }
 
   const axis = how === 'across' ? 'x' : 'y';
@@ -172,5 +177,5 @@ export function fromArrangement(
       move(piece, axis === 'x' ? new Vec2(shift, 0) : new Vec2(0, shift));
       position += getSize(piece) + gap;
     });
-  return action;
+  return putArrows();
 }

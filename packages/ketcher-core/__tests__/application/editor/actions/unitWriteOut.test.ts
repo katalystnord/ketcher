@@ -114,6 +114,35 @@ function serialize({ atoms, bonds, sgroups }: Struct) {
   };
 }
 
+/** N-C(F)-O with a unit of C and F */
+function createChiral() {
+  const struct = createChain(['N', 'C', 'O']);
+  const side = struct.atoms.add(
+    new Atom({ label: 'F', pp: new Vec2(0.866, 1.5) }),
+  );
+  addBond(struct, 1, side);
+  return { struct, unitId: addUnit(struct, [1, side]) };
+}
+
+/** The hand of each stereocenter: along the chain, then its F */
+function getHands({ atoms, bonds }: Struct): boolean[] {
+  const all = [...bonds.values()];
+  return all
+    .filter(({ stereo }) => stereo !== Bond.PATTERN.STEREO.NONE)
+    .map(({ begin: center, stereo }) => {
+      const near = all
+        .filter(({ begin, end }) => [begin, end].includes(center))
+        .map(({ begin, end }) => atoms.get(begin === center ? end : begin)!);
+      const [p, q] = near
+        .filter(({ label }) => label !== 'F')
+        .map(({ pp }) => pp)
+        .sort((a, b) => a.x - b.x);
+      const r = near.find(({ label }) => label === 'F')!.pp;
+      const isClockwise = Vec2.cross(q.sub(p), r.sub(p)) > 0;
+      return isClockwise === (stereo === Bond.PATTERN.STEREO.UP);
+    });
+}
+
 describe('fromUnitWriteOut', () => {
   it.each([
     [['F', 'C', 'O', 'Cl'], [1, 2], 'ht', 4, 'FCOCOCOCOCl'],
@@ -169,6 +198,40 @@ describe('fromUnitWriteOut', () => {
     ]);
   });
 
+  it.each([
+    ['after the unit', 1, 1, 2],
+    ['before the unit', 0, 1, 0],
+    ['in the unit', 2, 1, 3],
+  ])('keeps the hand of stereocenters, wedge %s', (_, bondId, begin, end) => {
+    [1, 2, 3, 4, 5].forEach((count) => {
+      const { struct, unitId } = createChiral();
+      const stereo = Bond.PATTERN.STEREO.UP;
+      Object.assign(struct.bonds.get(bondId)!, { begin, end, stereo });
+      const [hand] = getHands(struct);
+      fromUnitWriteOut(createRestruct(struct), unitId, count);
+      expect(getHands(struct)).toEqual(Array(count).fill(hand));
+    });
+  });
+
+  it('does not copy a wedge from outside', () => {
+    const struct = createChain(['N', 'C', 'C', 'C', 'Br']);
+    const stereo = Bond.PATTERN.STEREO.UP;
+    Object.assign(struct.bonds.get(2)!, { begin: 3, end: 2, stereo });
+    const unitId = addUnit(struct, [1, 2]);
+    fromUnitWriteOut(createRestruct(struct), unitId, 3);
+    const wedges = [...struct.bonds.values()].filter((bond) => bond.stereo);
+    expect(wedges.map(({ begin }) => begin)).toEqual([3]);
+  });
+
+  it('does not put two wedges on one bond', () => {
+    const { struct, unitId } = createChiral();
+    const { UP, DOWN } = Bond.PATTERN.STEREO;
+    Object.assign(struct.bonds.get(1)!, { stereo: UP });
+    Object.assign(struct.bonds.get(0)!, { begin: 1, end: 0, stereo: DOWN });
+    expect(getUnitProblem(struct, unitId)).toBeNull();
+    expect(getUnitProblem(struct, unitId, 2)).toBe('wedges');
+  });
+
   it('takes other groups along', () => {
     const struct = createChain(['F', 'C', 'O', 'C', 'Cl']);
     addGroup(struct, SGroup.TYPES.SUP, [2], { name: 'x', expanded: true });
@@ -212,7 +275,9 @@ describe('fromUnitWriteOut', () => {
       'unknownOrder',
     );
     expect(getUnitProblem(struct, addUnit(struct, [0, 1]))).toBe('noUnit');
-    expect(getUnitProblem(struct, addUnit(struct, [1, 2]))).toBeNull();
+    const unitId = addUnit(struct, [1, 2]);
+    expect(getUnitProblem(struct, unitId)).toBeNull();
+    expect(getUnitProblem(struct, unitId, 10_001)).toBe('tooLarge');
   });
 
   it('writes out as many as there may be', () => {

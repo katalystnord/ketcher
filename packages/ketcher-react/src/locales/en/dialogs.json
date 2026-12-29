@@ -241,7 +241,11 @@
         "noUnit": "These brackets do not enclose a repeating unit.",
         "ring": "The two ends of this unit are connected to each other outside of the brackets.",
         "differentBonds": "The two bonds that the brackets are on must be of the same type.",
-        "unknownOrder": "How the units follow each other is not known: this one is marked either/unknown."
+        "unknownOrder": "How the units follow each other is not known: this one is marked either/unknown.",
+        "haptic": "This unit has atoms that a metal is bonded to all at once. Those cannot be written out.",
+        "monomers": "The chain after this unit has monomers from the library. It cannot be written out.",
+        "wedges": "Two stereocenters would meet at one bond between the units, and a bond has only one wedge. Put the wedge of one of them on another of its bonds.",
+        "tooLarge": "That would be more atoms than can be drawn. Choose fewer units."
       }
     },
     "labelEditDialog": {

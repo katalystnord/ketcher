@@ -31,31 +31,39 @@ function RepeatingUnitMenuItems(
   }
   const editor = ketcherProvider.getKetcher(ketcherId).editor as Editor;
 
-  const writeOut = async () => {
-    const struct = editor.struct();
-    const problem = getUnitProblem(struct, sgroupId);
+  /** Says why not so many can be written out, if there is a reason. */
+  const hasProblem = (count?: number) => {
+    const problem = getUnitProblem(editor.struct(), sgroupId, count);
     if (problem) {
       editor.errorHandler?.(
         t(`dialogs:toolbox.writeOutUnits.problems.${problem}`),
       );
-      return;
     }
+    return problem !== null;
+  };
+
+  const writeOut = async () => {
+    if (hasProblem()) return;
 
     // The n that is drawn, if it is a number
-    const drawnCount = Number(struct.sgroups.get(sgroupId)?.data.subscript);
+    const drawnCount = Number(
+      editor.struct().sgroups.get(sgroupId)?.data.subscript,
+    );
     const isCount =
       Number.isInteger(drawnCount) &&
       drawnCount >= 1 &&
       drawnCount <= MAX_WRITTEN_UNITS;
+    let count: number;
     try {
-      const { count } = (await openDialog(dispatch, 'writeOutUnits', {
+      ({ count } = (await openDialog(dispatch, 'writeOutUnits', {
         count: isCount ? drawnCount : DEFAULT_COUNT,
-      })) as { count: number };
-      editor.selection(null);
-      editor.update(fromUnitWriteOut(editor.render.ctab, sgroupId, count));
+      })) as { count: number });
     } catch {
-      // Canceled
+      return; // Canceled
     }
+    if (hasProblem(count)) return;
+    editor.selection(null);
+    editor.update(fromUnitWriteOut(editor.render.ctab, sgroupId, count));
   };
 
   return (

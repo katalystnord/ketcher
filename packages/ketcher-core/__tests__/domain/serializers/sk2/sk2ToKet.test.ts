@@ -85,6 +85,13 @@ describe('ChemSketch files', () => {
     expect(group.isExpanded()).toBe(false);
   });
 
+  it('have labels in labels, which keep their bonds', () => {
+    const { atoms, bonds } = read('labelInLabel');
+    const bond = values(bonds).find(({ begin, end }) => begin * end === 0);
+    const other = bond?.begin === 0 ? bond.end : bond?.begin;
+    expect(atoms.get(other ?? -1)?.label).toBe('O');
+  });
+
   it('have brackets, which become repeating units', () => {
     const [group] = values(read('repeatingUnit').sgroups);
     expect(group.type).toBe('SRU');

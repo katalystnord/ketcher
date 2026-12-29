@@ -7,6 +7,7 @@ import {
   fromArrowAddition,
   fromArrowDeletion,
   fromArrowResizing,
+  getNeighborSpot,
   RxnArrowDelete,
   assert,
 } from 'ketcher-core';
@@ -60,16 +61,22 @@ export class ReactionArrowAddTool extends ArrowTool implements ArrowAddTool {
     if (!end) {
       return new Vec2(start.x + ReactionArrowAddTool.DEFAULT_LENGTH, start.y);
     }
-    const length = Vec2.dist(start, end);
-    return length < ReactionArrowAddTool.MIN_LENGTH
-      ? new Vec2(
-          Vec2.findSecondPoint(
-            start,
-            ReactionArrowAddTool.DEFAULT_LENGTH,
-            Vec2.oxAngleForVector(start, end),
-          ),
-        )
-      : end;
+    if (Vec2.dist(start, end) >= ReactionArrowAddTool.MIN_LENGTH) {
+      return end;
+    }
+    const neighborSpot = RxnArrow.isElliptical({ mode: this.mode })
+      ? getNeighborSpot(this.reStruct.molecule, start, end)
+      : null;
+    return (
+      neighborSpot ??
+      new Vec2(
+        Vec2.findSecondPoint(
+          start,
+          ReactionArrowAddTool.DEFAULT_LENGTH,
+          Vec2.oxAngleForVector(start, end),
+        ),
+      )
+    );
   }
 
   private addNewArrowWithDragging(

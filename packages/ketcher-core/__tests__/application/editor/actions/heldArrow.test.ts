@@ -11,6 +11,7 @@ import {
   Bond,
   getArrowHolder,
   getArrowSpot,
+  getNeighborSpot,
   putHeldArrowsBack,
   removeHeldArrows,
   RxnArrow,
@@ -130,6 +131,54 @@ describe('arrows that hold on to atoms and bonds', () => {
     const selection = { atoms: [0, 1, 2, 3], rxnArrows: [0] };
     fromArrangement(restruct, selection, 'top');
     expectEnds(molecule, [0.5, 0], [4, -0.3]);
+  });
+
+  it('are not handed to molecules that pass, and aligning can be undone', () => {
+    const restruct = createRestruct();
+    const { molecule } = restruct;
+    [2, 3].forEach((id) => {
+      molecule.atoms.get(id)!.pp.y = 3;
+    });
+    getArrow(molecule).pos[1].y = 2.7;
+    const undo = fromArrangement(restruct, { atoms: [0, 2] }, 'right');
+    expectEnds(molecule, [4.5, 0], [4, 2.7]);
+    const redo = undo.perform(restruct);
+    expectEnds(molecule, [0.5, 0], [4, 2.7]);
+    const undoAgain = redo.perform(restruct);
+    expectEnds(molecule, [4.5, 0], [4, 2.7]);
+    undoAgain.perform(restruct);
+    expectEnds(molecule, [0.5, 0], [4, 2.7]);
+    expect(getArrow(molecule).height).toBe(1);
+  });
+
+  it('do not hold on to the preview of a template', () => {
+    const struct = createAttack();
+    [2, 3].forEach((id) => {
+      struct.atoms.get(id)!.isPreview = true;
+    });
+    expect(getArrowHolder(struct, new Vec2(4, 0))).toBeNull();
+    expect(getArrowHolder(struct, new Vec2(4.5, 0))).toBeNull();
+  });
+
+  it('can be as short as from a bond to its own atom', () => {
+    const struct = createAttack();
+    const [middle, atom] = [new Vec2(0.5, 0), new Vec2(0.9, 0)];
+    expect(getNeighborSpot(struct, middle, atom)).toEqual(new Vec2(1, 0));
+    expect(getNeighborSpot(struct, middle, new Vec2(0.55, 0))).toBeNull();
+  });
+
+  it('are found again by the hydrogens of their molecule', () => {
+    // A carbon with a hydrogen, and one without
+    const [before, after] = [createAttack(), createAttack()];
+    before.atoms.get(1)!.label = 'H';
+    before.bonds.delete(1);
+    before.atoms.delete(3);
+    after.atoms.get(3)!.label = 'H';
+    after.bonds.delete(0);
+    after.atoms.delete(1);
+    removeHeldArrows(after);
+    putHeldArrowsBack(before, after);
+    expect([...after.rxnArrows.values()][0].pos[0].x).toBeCloseTo(4.5);
   });
 
   it('find their holders, and the middle of a bond', () => {

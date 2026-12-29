@@ -75,6 +75,12 @@ interface DrawnText {
   paragraphs: TextPart[][];
 }
 
+/** What a label has become, and which of the atoms bonds go to */
+interface AddedAtoms {
+  members: number[];
+  wayOut?: number;
+}
+
 interface DrawnGroup {
   atomIds: number[];
   /** Fields of the group in KET besides its atoms */
@@ -191,7 +197,7 @@ class Sk2Converter {
   private pluses: Vec2[] = [];
   private readonly texts: DrawnText[] = [];
   private readonly brackets: Sk2Bracket[] = [];
-  private readonly tied = new Map<string, number[]>();
+  private readonly tied = new Map<string, Set<number>>();
   private offset = new Vec2();
 
   addPage(page: Sk2Page): void {
@@ -339,20 +345,26 @@ class Sk2Converter {
 
   // ---- molecules ----
 
-  private addMolecule(molecule: Sk2Molecule): void {
+  /**
+   * Gives which atom each has become. Of a label that stands for several it is
+   * the one that has the bonds.
+   */
+  private addMolecule(molecule: Sk2Molecule): (number | undefined)[] {
     const isCenter = (index: number) =>
       molecule.atoms[index].element === DUMMY_POINT &&
       molecule.spread.some(
         ({ center, bondIds }) => center === index && bondIds.length > 0,
       );
-    // The atom that has the bonds of each
     const ids = molecule.atoms.map((atom, index) => {
-      const members = isCenter(index) ? [] : this.addAtom(atom);
-      atom.ties.forEach((tie) =>
-        this.tied.set(tie, [...(this.tied.get(tie) ?? []), ...members]),
-      );
-      return members[atom.fragment?.wayOut ?? 0] ?? members[0];
-    }) as (number | undefined)[];
+      if (isCenter(index)) return undefined;
+      const { members, wayOut } = this.addAtom(atom);
+      new Set(atom.ties).forEach((tie) => {
+        const tied = this.tied.get(tie) ?? new Set();
+        members.forEach((id) => tied.add(id));
+        this.tied.set(tie, tied);
+      });
+      return wayOut;
+    });
 
     molecule.bonds.forEach((bond) => {
       const [begin, end] = bond.ends.map((index) => ids[index]);
@@ -393,6 +405,7 @@ class Sk2Converter {
         this.addHaptic(atomIds, others);
       }
     });
+    return ids;
   }
 
   private addHaptic(atomIds: number[], others: number[]): void {
@@ -434,7 +447,7 @@ class Sk2Converter {
   }
 
   /** Adds an atom, or all of those that its label stands for. */
-  private addAtom(raw: Sk2Atom): number[] {
+  private addAtom(raw: Sk2Atom): AddedAtoms {
     const position = raw.position.add(this.offset);
     if (raw.fragment && raw.fragment.atoms.length > 0) {
       return this.addFoldedGroup(raw.fragment, raw.label, position);
@@ -454,12 +467,19 @@ class Sk2Converter {
     }
     if (label === undefined) {
       this.leftOut.add('unknown');
-      return [];
+      return { members: [] };
     }
     // ChemSketch makes up charges for metals with many bonds.
     const isMadeUp = !raw.isChargeSet && HAPTIC_BOND_ALLOWED_METALS.has(label);
     const charge = isMadeUp ? 0 : raw.charge;
-    return [this.drawing.addAtom({ label, position, charge, isotope, rgroup })];
+    const id = this.drawing.addAtom({
+      label,
+      position,
+      charge,
+      isotope,
+      rgroup,
+    });
+    return { members: [id], wayOut: id };
   }
 
   /** A label with a structure behind it is a group that is folded up. */
@@ -467,14 +487,14 @@ class Sk2Converter {
     fragment: Sk2Molecule,
     name: string,
     position: Vec2,
-  ): number[] {
+  ): AddedAtoms {
     const inside = new Sk2Converter();
-    inside.addMolecule(fragment);
+    const insideIds = inside.addMolecule(fragment);
     inside.leftOut.forEach((what) => this.leftOut.add(what));
     const { atoms, bonds } = inside.drawing;
-    if (atoms.length === 0) return [];
+    if (atoms.length === 0) return { members: [] };
     // Nothing says where the atoms are.
-    const start = atoms[fragment.wayOut] ? fragment.wayOut : 0;
+    const start = insideIds[fragment.wayOut] ?? 0;
     inside.drawing.layOutFrom(start, BOND);
     const middle = atoms
       .reduce((sum, atom) => sum.add(atom.position), new Vec2())
@@ -495,17 +515,22 @@ class Sk2Converter {
       fields: { type: 'SUP', name },
       attachmentAtom: atomIds[start],
     });
-    return atomIds;
+    return { members: atomIds, wayOut: atomIds[start] };
   }
 
   // ---- brackets ----
 
   private addBrackets(): void {
-    const ties = [...new Set(this.brackets.map(({ tie }) => tie))].sort();
-    ties.forEach((tie) => {
-      const pair = this.brackets.filter((bracket) => bracket.tie === tie);
+    const pairs = new Map<string, Sk2Bracket[]>();
+    this.brackets.forEach((bracket) => {
+      const pair = pairs.get(bracket.tie) ?? [];
+      pair.push(bracket);
+      pairs.set(bracket.tie, pair);
+    });
+    [...pairs.keys()].sort().forEach((tie) => {
+      const pair = pairs.get(tie) ?? [];
       const subscript = pair.find(({ label }) => label)?.label ?? '';
-      const atomIds = this.tied.get(tie) ?? [];
+      const atomIds = [...(this.tied.get(tie) ?? [])];
       if (atomIds.length > 0 && /^[\p{L}\p{N}][^+-]*$/u.test(subscript)) {
         const side = { type: getBracketShape(pair[0].type) };
         const brackets = { opening: side, closing: side };

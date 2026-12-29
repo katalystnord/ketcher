@@ -40,24 +40,54 @@ function getHoldPoint(struct: Struct, { map, id }: ArrowHolder): Vec2 | null {
   );
 }
 
+interface HoldPoint extends ArrowHolder {
+  point: Vec2;
+}
+
+/** All there is to hold on to. The preview of a template is not there yet. */
+function getHoldPoints(struct: Struct): HoldPoint[] {
+  const points = new Map<number, Vec2>();
+  struct.atoms.forEach((atom, id) => {
+    if (!atom.isPreview) points.set(id, getVisiblePosition(struct, id));
+  });
+  const result: HoldPoint[] = [...points].map(([id, point]) => ({
+    map: 'atoms',
+    id,
+    point,
+  }));
+  struct.bonds.forEach(({ begin, end }, id) => {
+    const [from, to] = [points.get(begin), points.get(end)];
+    if (from && to) {
+      result.push({ map: 'bonds', id, point: Vec2.centre(from, to) });
+    }
+  });
+  return result;
+}
+
+function getNearest(points: HoldPoint[], position: Vec2): ArrowHolder | null {
+  let holder: ArrowHolder | null = null;
+  let least = REACH;
+  points.forEach(({ map, id, point }) => {
+    const distance = Vec2.dist(point, position);
+    if (distance < least) {
+      least = distance;
+      holder = { map, id };
+    }
+  });
+  return holder;
+}
+
+const isCurved = (arrow: RxnArrow) => RxnArrow.isElliptical(arrow);
+
+const hasCurvedArrows = (struct: Struct) =>
+  [...struct.rxnArrows.values()].some(isCurved);
+
 /** The atom or bond that the end of a curved arrow would hold on to here. */
 export function getArrowHolder(
   struct: Struct,
   position: Vec2,
 ): ArrowHolder | null {
-  let holder: ArrowHolder | null = null;
-  let least = REACH;
-  (['atoms', 'bonds'] as const).forEach((map) =>
-    struct[map].forEach((_, id) => {
-      const point = getHoldPoint(struct, { map, id });
-      const distance = point ? Vec2.dist(point, position) : Infinity;
-      if (distance < least) {
-        least = distance;
-        holder = { map, id };
-      }
-    }),
-  );
-  return holder;
+  return getNearest(getHoldPoints(struct), position);
 }
 
 /**
@@ -70,6 +100,21 @@ export function getArrowSpot(struct: Struct, position: Vec2): Vec2 {
   return new Vec2(point ?? position);
 }
 
+/**
+ * The point of what the end of an arrow is at, if its start is at something
+ * else. An arrow from a bond to one of its own atoms is that short.
+ */
+export function getNeighborSpot(
+  struct: Struct,
+  start: Vec2,
+  end: Vec2,
+): Vec2 | null {
+  const points = getHoldPoints(struct);
+  const [from, to] = [start, end].map((at) => getNearest(points, at));
+  const isSame = from?.map === to?.map && from?.id === to?.id;
+  return to && !isSame ? getHoldPoint(struct, to) : null;
+}
+
 function getHoldingAtoms(struct: Struct, holder: ArrowHolder | null): number[] {
   if (!holder) {
     return [];
@@ -79,15 +124,56 @@ function getHoldingAtoms(struct: Struct, holder: ArrowHolder | null): number[] {
 }
 
 export function getHeldArrowIds(struct: Struct): Set<number> {
+  if (!hasCurvedArrows(struct)) {
+    return new Set();
+  }
+  const points = getHoldPoints(struct);
   return new Set(
     [...struct.rxnArrows.entries()]
       .filter(
         ([, arrow]) =>
-          RxnArrow.isElliptical(arrow) &&
-          arrow.pos.some((end) => getArrowHolder(struct, end)),
+          isCurved(arrow) && arrow.pos.some((end) => getNearest(points, end)),
       )
       .map(([id]) => id),
   );
+}
+
+/**
+ * Remembers what holds the arrows, for when several molecules are moved one
+ * after the other and pass each other. Gives where the arrows belong then.
+ */
+export function followHeldArrows(struct: Struct): () => Map<number, ArrowForm> {
+  if (!hasCurvedArrows(struct)) {
+    return () => new Map();
+  }
+  const points = getHoldPoints(struct);
+  const arrows = [...getHeldArrowIds(struct)].flatMap((id) => {
+    const arrow = struct.rxnArrows.get(id);
+    return arrow ? [{ id, arrow }] : [];
+  });
+  const held = arrows.map(({ id, arrow }) => ({
+    id,
+    height: arrow.height,
+    ends: arrow.pos.map((end) => {
+      const holder = getNearest(points, end);
+      const point = holder && getHoldPoint(struct, holder);
+      return {
+        position: new Vec2(end),
+        holder,
+        from: point && new Vec2(point),
+      };
+    }),
+  }));
+  return () =>
+    new Map(
+      held.map(({ id, height, ends }) => {
+        const pos = ends.map(({ position, holder, from }) => {
+          const to = holder && getHoldPoint(struct, holder);
+          return from && to ? position.add(to.sub(from)) : position;
+        });
+        return [id, { pos, height }];
+      }),
+    );
 }
 
 /**
@@ -103,12 +189,16 @@ export function getArrowsAfterMove(
   isMirrored = false,
 ): Map<number, ArrowForm> {
   const result = new Map<number, ArrowForm>();
+  if (!hasCurvedArrows(struct)) {
+    return result;
+  }
+  const points = getHoldPoints(struct);
   struct.rxnArrows.forEach((arrow, id) => {
-    if (!RxnArrow.isElliptical(arrow)) return;
+    if (!isCurved(arrow)) return;
 
     const isTaken = movedArrows.has(id);
     const ends = arrow.pos.map((position) => {
-      const atoms = getHoldingAtoms(struct, getArrowHolder(struct, position));
+      const atoms = getHoldingAtoms(struct, getNearest(points, position));
       const moved = atoms.filter((atomId) => movedAtoms.has(atomId));
       return { position, atoms, moved };
     });
@@ -155,11 +245,10 @@ interface Molecule {
   key: string;
 }
 
-/** The molecules without their hydrogens, which Indigo may add or remove. */
-function getMolecules(struct: Struct): Molecule[] {
+function getMolecules(struct: Struct, withHydrogens: boolean): Molecule[] {
   const neighbors = new Map<number, number[]>();
-  struct.atoms.forEach(({ label }, id) => {
-    if (label !== 'H') neighbors.set(id, []);
+  struct.atoms.forEach(({ label, isotope }, id) => {
+    if (withHydrogens || label !== 'H' || isotope) neighbors.set(id, []);
   });
   struct.bonds.forEach(({ begin, end }) => {
     if (neighbors.has(begin) && neighbors.has(end)) {
@@ -198,16 +287,26 @@ function getMolecules(struct: Struct): Molecule[] {
 
 /**
  * Which atom is which in a drawing that Indigo sent back. Molecules can come in
- * another order, but the atoms of one do not.
+ * another order, but the atoms of one do not. Hydrogens may come and go, so
+ * those that have kept theirs are looked for first.
  */
 function getSameAtoms(before: Struct, after: Struct): Map<number, number> {
   const result = new Map<number, number>();
-  const left = getMolecules(after);
-  getMolecules(before).forEach(({ atomIds, key }) => {
-    const index = left.findIndex((molecule) => molecule.key === key);
-    if (index < 0) return;
-    const [same] = left.splice(index, 1);
-    atomIds.forEach((id, place) => result.set(id, same.atomIds[place]));
+  const taken = new Set<number>();
+  [true, false].forEach((withHydrogens) => {
+    const left = getMolecules(after, withHydrogens).filter(
+      ({ atomIds }) => !atomIds.some((id) => taken.has(id)),
+    );
+    getMolecules(before, withHydrogens).forEach(({ atomIds, key }) => {
+      if (atomIds.some((id) => result.has(id))) return;
+      const index = left.findIndex((molecule) => molecule.key === key);
+      if (index < 0) return;
+      const [same] = left.splice(index, 1);
+      atomIds.forEach((id, place) => {
+        result.set(id, same.atomIds[place]);
+        taken.add(same.atomIds[place]);
+      });
+    });
   });
   return result;
 }
@@ -230,8 +329,9 @@ export function putHeldArrowsBack(before: Struct, after: Struct): void {
     );
     return newId === null ? null : { map, id: newId };
   };
+  const points = getHoldPoints(before);
   const getNewEnd = (position: Vec2): Vec2 | null => {
-    const holder = getArrowHolder(before, position);
+    const holder = getNearest(points, position);
     const newHolder = holder && getNewHolder(holder);
     const from = holder && getHoldPoint(before, holder);
     const to = newHolder && getHoldPoint(after, newHolder);

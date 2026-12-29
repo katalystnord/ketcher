@@ -31,6 +31,7 @@ import { Fragment } from 'domain/entities/fragment';
 import { getArrowsAfterMove } from 'domain/entities/heldArrow';
 import { MonomerMicromolecule } from 'domain/entities/monomerMicromolecule';
 import { getMolecules } from 'domain/entities/polymerChain';
+import { getVisiblePosition } from 'domain/entities/repeatingUnit';
 import type { Struct } from 'domain/entities/struct';
 import { Vec2 } from 'domain/entities/vec2';
 import type { ReStruct } from 'application/render';
@@ -39,6 +40,7 @@ import { Action } from './action';
 import { fromArrowsReshaping } from './reaction';
 import type { EditorSelection } from '../editor.types';
 import { FlipMonomerOperation } from 'application/editor/operations/monomer/FlipMonomerOperation';
+import { RotateMonomerOperation } from 'application/editor/operations/monomer/RotateMonomerOperation';
 import type { FlipDirection } from '../shared/utils.types';
 import { flipPointByCenter, rotateDelta } from '../shared/utils';
 
@@ -472,12 +474,13 @@ export function fromBondStraightening(
   const atoms = getMolecules(struct).find((molecule) =>
     molecule.includes(bond?.begin ?? -1),
   );
-  const [begin, end] = [bond?.begin, bond?.end].map(
-    (atomId) => struct.atoms.get(atomId ?? -1)?.pp,
-  );
-  if (!atoms || !begin || !end) {
+  const hasEnds =
+    bond && struct.atoms.has(bond.begin) && struct.atoms.has(bond.end);
+  if (!atoms || !hasEnds) {
     return new Action();
   }
+  const begin = getVisiblePosition(struct, bond.begin);
+  const end = getVisiblePosition(struct, bond.end);
 
   const now = Vec2.diff(end, begin).oxAngle();
   const wanted = isUpright ? Math.PI / 2 : 0;
@@ -492,10 +495,21 @@ export function fromBondStraightening(
   const enhancedFlags = [...fragments].filter(
     (id) => struct.frags.get(id)?.stereoFlagPosition,
   );
-  return fromRotate(
+  const action = fromRotate(
     restruct,
     { atoms, enhancedFlags },
     Vec2.centre(begin, end),
     angle,
   );
+  // As with the rotate tool, monomers keep how far they have been turned.
+  const monomers = [...getRelatedSGroupsBySelection(struct, atoms)].filter(
+    (sgroup) => sgroup instanceof MonomerMicromolecule,
+  );
+  const turning = new Action();
+  if (monomers.some((monomer) => monomer.isExpanded())) {
+    monomers.forEach(({ id }) =>
+      turning.addOp(new RotateMonomerOperation({ id, value: angle })),
+    );
+  }
+  return action.mergeWith(turning.perform(restruct));
 }

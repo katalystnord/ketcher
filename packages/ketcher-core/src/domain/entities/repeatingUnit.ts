@@ -58,7 +58,11 @@ export function getBracketShape(sgroup: SGroup): BracketShape | undefined {
 
 function getBondsOut(struct: Struct, atoms: Set<number>): AtomAndOutside[] {
   const result: AtomAndOutside[] = [];
-  struct.bonds.forEach(({ begin, end }) => {
+  struct.bonds.forEach((bond) => {
+    // A haptic bond to a group of atoms is where the first of them is.
+    const [begin, end] = [bond.begin, bond.end].map(
+      (id) => struct.attachmentGroups.get(id)?.atomIds[0] ?? id,
+    );
     if (atoms.has(begin) && !atoms.has(end)) {
       result.push([begin, end]);
     } else if (atoms.has(end) && !atoms.has(begin)) {
@@ -94,10 +98,17 @@ export function getConnectedAtoms(
   cutBondIds: number[],
 ): Set<number> {
   const neighbors = new Map<number, number[]>();
+  // A haptic bond can end at a group of atoms.
+  const getAtomIds = (endId: number) =>
+    struct.atoms.has(endId)
+      ? [endId]
+      : (struct.attachmentGroups.get(endId)?.atomIds ?? []);
   struct.bonds.forEach(({ begin, end }, bondId) => {
     if (cutBondIds.includes(bondId)) return;
-    neighbors.set(begin, [...(neighbors.get(begin) ?? []), end]);
-    neighbors.set(end, [...(neighbors.get(end) ?? []), begin]);
+    const ends = [...getAtomIds(begin), ...getAtomIds(end)];
+    ends.forEach((atomId) =>
+      neighbors.set(atomId, [...(neighbors.get(atomId) ?? []), ...ends]),
+    );
   });
 
   const part = new Set<number>();
@@ -131,6 +142,10 @@ export function getUnitBetweenBonds(
   const first = struct.bonds.get(firstBondId);
   const second = struct.bonds.get(secondBondId);
   if (!first || !second || firstBondId === secondBondId) {
+    return null;
+  }
+  const ends = [first.begin, first.end, second.begin, second.end];
+  if (!ends.every((atomId) => struct.atoms.has(atomId))) {
     return null;
   }
 

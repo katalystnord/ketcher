@@ -241,7 +241,11 @@
         "noUnit": "Estos corchetes no encierran una unidad repetitiva.",
         "ring": "Los dos extremos de esta unidad están conectados entre sí fuera de los corchetes.",
         "differentBonds": "Los dos enlaces en los que están los corchetes deben ser del mismo tipo.",
-        "unknownOrder": "No se sabe cómo se suceden las unidades: esta está marcada como cualquiera/desconocida."
+        "unknownOrder": "No se sabe cómo se suceden las unidades: esta está marcada como cualquiera/desconocida.",
+        "haptic": "Esta unidad tiene átomos a los que un metal está unido en conjunto. No se puede escribir por completo.",
+        "monomers": "La cadena que sigue a esta unidad tiene monómeros de la biblioteca. No se puede escribir por completo.",
+        "wedges": "Dos estereocentros coincidirían en un mismo enlace entre las unidades, y un enlace solo tiene una cuña. Ponga la cuña de uno de ellos en otro de sus enlaces.",
+        "tooLarge": "Serían más átomos de los que se pueden dibujar. Elija menos unidades."
       }
     },
     "labelEditDialog": {

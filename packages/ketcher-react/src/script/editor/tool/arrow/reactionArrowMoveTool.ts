@@ -39,6 +39,16 @@ export class ReactionArrowMoveTool
     );
   }
 
+  /** The place for an end, unless the other end is there already. */
+  private findFreeSpot(closestItem: ReactionArrowClosestItem, position: Vec2) {
+    const spot = this.findSpot(position);
+    const arrow = this.reStruct.molecule.rxnArrows.get(closestItem.id);
+    const isTaken = arrow?.pos.some(
+      (end) => spot && Vec2.dist(end, spot) < 1e-3,
+    );
+    return isTaken ? null : spot;
+  }
+
   mousedown(event: PointerEvent, closestItem: ReactionArrowClosestItem) {
     return {
       originalPosition: CoordinateTransformation.pageToModel(
@@ -60,7 +70,7 @@ export class ReactionArrowMoveTool
     if (closestItem.ref) {
       this.updateResizingState(closestItem, true);
       const spot = this.isEndOfCurvedArrow(closestItem)
-        ? this.findSpot(current)
+        ? this.findFreeSpot(closestItem, current)
         : null;
       const isSnappingEnabled = !event.ctrlKey && !spot;
       return fromArrowResizing(

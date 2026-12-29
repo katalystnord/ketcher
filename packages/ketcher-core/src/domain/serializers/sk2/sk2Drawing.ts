@@ -1,5 +1,8 @@
 import { Vec2 } from 'domain/entities/vec2';
 
+/** Looking for rings takes long in bigger molecules. */
+const MAX_ATOMS_WITH_RINGS = 300;
+
 export interface DrawnAtom {
   label: string;
   position: Vec2;
@@ -99,9 +102,12 @@ export class Sk2Drawing {
       const getNext = () =>
         this.getNeighbors(atomId).filter((id) => !done.has(id));
 
-      const ring = getNext()
-        .map((id) => this.getRing(atomId, id))
-        .find((found) => found !== null);
+      let ring: number[] | null = null;
+      if (this.atoms.length <= MAX_ATOMS_WITH_RINGS) {
+        for (const id of getNext()) {
+          ring ??= this.getRing(atomId, id);
+        }
+      }
       if (ring?.slice(1).every((id) => !done.has(id))) {
         const radius = length / 2 / Math.sin(Math.PI / ring.length);
         const out = new Vec2(Math.cos(angle), Math.sin(angle));
