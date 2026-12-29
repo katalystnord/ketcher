@@ -6,7 +6,6 @@ import {
   MULTITAIL_ARROW_TOOL_NAME,
 } from 'ketcher-core';
 import type {
-  ArrowAddTool,
   ArrowMoveTool,
   CommonArrowDragContext,
   MultitailArrowClosestItem,
@@ -44,7 +43,7 @@ export class CommonArrowTool extends ArrowTool implements Tool {
     | 'add'
     | null = null;
 
-  private readonly addTool: ArrowAddTool;
+  private readonly addTool: MultitailArrowAddTool | ReactionArrowAddTool;
   private readonly multitailMoveTool: ArrowMoveTool<MultitailArrowClosestItem>;
   private readonly reactionMoveTool: ArrowMoveTool<ReactionArrowClosestItem>;
 
@@ -89,7 +88,11 @@ export class CommonArrowTool extends ArrowTool implements Tool {
         'rxnArrows',
         MULTITAIL_ARROW_KEY,
       ]) as ReactionArrowClosestItem | MultitailArrowClosestItem;
-      this.editor.hover(closestItem, null, event);
+      if (closestItem || this.addTool instanceof MultitailArrowAddTool) {
+        this.editor.hover(closestItem, null, event);
+      } else {
+        this.addTool.showHolder(event);
+      }
       handleMovingPosibilityCursor(
         closestItem,
         this.render.paper.canvas,

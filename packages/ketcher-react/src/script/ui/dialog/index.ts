@@ -39,6 +39,7 @@ import { RemoveFG } from '../views/modal/components/toolbox/FG/RemoveFG';
 import { EditMonomer } from '../views/modal/components/toolbox/EditMonomer/EditMonomer';
 import Rgroup from './toolbox/rgroup/rgroup';
 import SGroup from './toolbox/sgroup';
+import WriteOutUnits from './toolbox/writeOutUnits';
 import TemplateAttach from './template/template-attach';
 import TemplatesDialog from './template/TemplateDialog';
 import Text from '../views/modal/components/Text';
@@ -70,6 +71,7 @@ const dialogs: Record<string, ElementType> = {
   save: Save,
   settings: Settings,
   sgroup: SGroup,
+  writeOutUnits: WriteOutUnits,
   text: Text,
   confirm: Confirm,
   'info-modal': InfoModal,

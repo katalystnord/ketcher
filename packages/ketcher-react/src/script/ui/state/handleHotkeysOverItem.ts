@@ -411,12 +411,16 @@ export async function growTwoMethyls(editor: Editor, dispatch: Dispatch) {
   }
 }
 
-/** Type what an atom, or a contracted group, is. */
+/**
+ * Type what an atom, or a contracted group, is. Or put there what was typed
+ * last, if anything was.
+ */
 export async function handleTypedLabel({
   hoveredItem,
   editor,
   dispatch,
-}: Omit<HandleHotkeyOverItemProps, 'newAction'>) {
+  isRepeated = false,
+}: Omit<HandleHotkeyOverItemProps, 'newAction'> & { isRepeated?: boolean }) {
   const struct = editor.render.ctab.molecule;
   const { atoms: atomId, functionalGroups, sgroups } = hoveredItem;
   const groupId = functionalGroups ?? sgroups;
@@ -436,10 +440,12 @@ export async function handleTypedLabel({
   if (!group && !(await isChangingFunctionalGroup(props, 'atoms'))) return;
 
   try {
-    const label = await openDialog(dispatch, 'labelEdit', {
-      ...atom,
-      ...(group && { letter: group.data.name }),
-    });
+    const label =
+      (isRepeated && editor.lastTypedLabel) ||
+      (await openDialog(dispatch, 'labelEdit', {
+        ...atom,
+        ...(group && { letter: group.data.name }),
+      }));
     editor.update(
       getTypedLabelAction(editor, label as TypedLabel, {
         atomId: targetId,

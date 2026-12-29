@@ -4,6 +4,8 @@ import {
   getAttachmentGroupIdForHapticBondHalf,
   MonomerMicromolecule,
   MULTITAIL_ARROW_KEY,
+  isRepeatingUnit,
+  SGroup,
   type Struct,
   type Vec2,
 } from 'ketcher-core';
@@ -237,6 +239,15 @@ export function getMenuPropsForClosestItem(
     case 'sgroups':
     case 'functionalGroups': {
       const sGroup = struct.sgroups.get(closestItem.id);
+      if (
+        sGroup?.type === SGroup.TYPES.SRU &&
+        isRepeatingUnit(struct, sGroup.atoms)
+      ) {
+        return {
+          id: CONTEXT_MENU_ID.FOR_REPEATING_UNIT + ketcherId,
+          sgroupId: closestItem.id,
+        };
+      }
 
       const functionalGroup = FunctionalGroup.findFunctionalGroupBySGroup(
         struct.functionalGroups,

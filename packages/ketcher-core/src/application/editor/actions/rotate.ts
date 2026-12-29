@@ -20,6 +20,7 @@ import {
   EnhancedFlagMove,
   EnhancedFlagClear,
   RxnArrowMove,
+  RxnArrowReshape,
   RxnArrowRotate,
   RxnPlusMove,
   SGroupDataMove,
@@ -27,12 +28,15 @@ import {
 } from '../operations';
 import { Bond } from 'domain/entities/bond';
 import { Fragment } from 'domain/entities/fragment';
+import { getArrowsAfterMove } from 'domain/entities/heldArrow';
 import { MonomerMicromolecule } from 'domain/entities/monomerMicromolecule';
+import { getMolecules } from 'domain/entities/polymerChain';
 import type { Struct } from 'domain/entities/struct';
 import { Vec2 } from 'domain/entities/vec2';
 import type { ReStruct } from 'application/render';
 import { getRelatedSGroupsBySelection, structSelection } from './utilities';
 import { Action } from './action';
+import { fromArrowsReshaping } from './reaction';
 import type { EditorSelection } from '../editor.types';
 import { FlipMonomerOperation } from 'application/editor/operations/monomer/FlipMonomerOperation';
 import type { FlipDirection } from '../shared/utils.types';
@@ -46,6 +50,14 @@ export function fromFlip(
 ) {
   const action = new Action();
   const structToFlip = selection ?? structSelection(reStruct.molecule);
+  const heldArrows = getArrowsAfterMove(
+    reStruct.molecule,
+    new Set(structToFlip.atoms),
+    new Set(structToFlip.rxnArrows),
+    (position) =>
+      position.add(flipPointByCenter(position, center, flipDirection)),
+    true,
+  );
 
   action.mergeWith(
     fromStructureFlip(reStruct, structToFlip, flipDirection, center),
@@ -53,9 +65,15 @@ export function fromFlip(
 
   if (structToFlip.rxnArrows) {
     action.mergeWith(
-      fromRxnArrowFlip(reStruct, structToFlip.rxnArrows, flipDirection, center),
+      fromRxnArrowFlip(
+        reStruct,
+        structToFlip.rxnArrows.filter((arrowId) => !heldArrows.has(arrowId)),
+        flipDirection,
+        center,
+      ),
     );
   }
+  action.mergeWith(fromArrowsReshaping(reStruct, heldArrows));
 
   if (structToFlip.rxnPluses) {
     action.mergeWith(
@@ -311,6 +329,16 @@ export function fromRotate(restruct, selection, center, angle: number) {
     selection = structSelection(struct);
   }
 
+  const heldArrows = getArrowsAfterMove(
+    struct,
+    new Set(selection.atoms),
+    new Set(selection.rxnArrows),
+    (position) => position.add(rotateDelta(position, center, angle)),
+  );
+  heldArrows.forEach((form, id) => {
+    action.addOp(new RxnArrowReshape(id, form));
+  });
+
   if (selection.atoms) {
     const sgroups = getRelatedSGroupsBySelection(struct, selection.atoms);
 
@@ -370,7 +398,9 @@ export function fromRotate(restruct, selection, center, angle: number) {
 
   if (selection.rxnArrows) {
     selection.rxnArrows.forEach((arrowId) => {
-      action.addOp(new RxnArrowRotate(arrowId, angle, center));
+      if (!heldArrows.has(arrowId)) {
+        action.addOp(new RxnArrowRotate(arrowId, angle, center));
+      }
     });
   }
 
@@ -426,4 +456,46 @@ export function fromRotate(restruct, selection, center, angle: number) {
   }
 
   return action.perform(restruct);
+}
+
+/**
+ * Turns the molecule of a bond, by as little as it takes, until the bond is
+ * level or upright.
+ */
+export function fromBondStraightening(
+  restruct: ReStruct,
+  bondId: number,
+  isUpright: boolean,
+): Action {
+  const struct = restruct.molecule;
+  const bond = struct.bonds.get(bondId);
+  const atoms = getMolecules(struct).find((molecule) =>
+    molecule.includes(bond?.begin ?? -1),
+  );
+  const [begin, end] = [bond?.begin, bond?.end].map(
+    (atomId) => struct.atoms.get(atomId ?? -1)?.pp,
+  );
+  if (!atoms || !begin || !end) {
+    return new Action();
+  }
+
+  const now = Vec2.diff(end, begin).oxAngle();
+  const wanted = isUpright ? Math.PI / 2 : 0;
+  const angle = Math.round((now - wanted) / Math.PI) * Math.PI + wanted - now;
+  if (Math.abs(angle) < 1e-9) {
+    return new Action();
+  }
+  const fragments = new Set(
+    atoms.map((atomId) => struct.atoms.get(atomId)?.fragment ?? -1),
+  );
+  // A flag that has not been moved finds its place by itself.
+  const enhancedFlags = [...fragments].filter(
+    (id) => struct.frags.get(id)?.stereoFlagPosition,
+  );
+  return fromRotate(
+    restruct,
+    { atoms, enhancedFlags },
+    Vec2.centre(begin, end),
+    angle,
+  );
 }

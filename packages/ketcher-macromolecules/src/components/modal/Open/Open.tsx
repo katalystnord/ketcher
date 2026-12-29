@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { ViewSwitcher } from './ViewSwitcher';
 import { ActionButton } from 'components/shared/actionButton';
-import { FileOpener, fileOpener } from './fileOpener';
+import { FileOpener, fileOpener, isSk2FileName } from './fileOpener';
 import {
   type CoreEditor,
   ChemicalMimeType,
@@ -407,13 +407,18 @@ const Open = ({ isModalOpen, onClose }: RequiredModalProps) => {
       setCurrentState(MODAL_STATES.textEditor);
     };
     const onError = () => errorHandler('Error processing file');
+    const onLeftOut = () =>
+      errorHandler('Not everything in this file can be shown.');
 
     const fileName = files[0].name;
     const splittedFilenameByDot = fileName?.split('.');
     const fileExtension = splittedFilenameByDot.at(-1);
 
     setFileName(fileName);
-    if (fileExtension) {
+    if (isSk2FileName(fileName)) {
+      // These arrive as KET.
+      setFormatSelection(KET);
+    } else if (fileExtension) {
       const option = formatOptionsConfig.find((el) => el.id === fileExtension);
       const id = option?.id ? option.id : SEQ;
       setFormatSelection(id);
@@ -422,7 +427,7 @@ const Open = ({ isModalOpen, onClose }: RequiredModalProps) => {
     if (opener) {
       void (async () => {
         try {
-          onLoad(await opener.chosenOpener(files[0]));
+          onLoad(await opener.chosenOpener(files[0], onLeftOut));
         } catch {
           onError();
         }

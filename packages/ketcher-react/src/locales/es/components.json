@@ -11,6 +11,12 @@
       "across": "Distribuir horizontalmente",
       "down": "Distribuir verticalmente"
     },
+    "turnMoleculeMenu": "Girar molécula",
+    "turnMolecule": {
+      "level": "Enlace horizontal",
+      "upright": "Enlace vertical"
+    },
+    "writeOutUnitsEllipsis": "Escribir unidades...",
     "editEllipsis": "Editar...",
     "editSelectedAtomsEllipsis": "Editar átomos seleccionados...",
     "editSelectedBondsEllipsis": "Editar enlaces seleccionados...",

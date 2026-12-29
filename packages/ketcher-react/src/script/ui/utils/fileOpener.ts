@@ -14,6 +14,7 @@
  * limitations under the License.
  ***************************************************************************/
 import * as CFB from 'cfb';
+import { convertSk2ToKet } from 'ketcher-core';
 import type {
   FileContent,
   OpenerFunction,
@@ -95,11 +96,14 @@ function readPPTXStructures(buffer: ArrayBuffer): string[] {
 function throughFileReader(file: FileWithMsClose): Promise<FileContent> {
   const CDX = 'cdx';
   const PPTX = 'pptx';
-  let fileType: typeof CDX | typeof PPTX | undefined;
+  const SK2 = 'sk2';
+  let fileType: typeof CDX | typeof PPTX | typeof SK2 | undefined;
   if (file.name.endsWith('cdx') && !file.name.endsWith('b64cdx')) {
     fileType = CDX;
   } else if (file.name.endsWith('pptx')) {
     fileType = PPTX;
+  } else if (file.name.toLowerCase().endsWith('.sk2')) {
+    fileType = SK2;
   }
 
   return new Promise<FileContent>((resolve, reject) => {
@@ -121,6 +125,16 @@ function throughFileReader(file: FileWithMsClose): Promise<FileContent> {
           };
           break;
         }
+        case SK2: {
+          try {
+            const buffer = result instanceof ArrayBuffer ? result : [];
+            content = convertSk2ToKet(new Uint8Array(buffer));
+          } catch (error) {
+            reject(error as Error);
+            return;
+          }
+          break;
+        }
         default: {
           content = typeof result === 'string' ? result : '';
           break;
@@ -138,6 +152,7 @@ function throughFileReader(file: FileWithMsClose): Promise<FileContent> {
         rd.readAsDataURL(file);
         break;
       }
+      case SK2:
       case PPTX: {
         rd.readAsArrayBuffer(file);
         break;

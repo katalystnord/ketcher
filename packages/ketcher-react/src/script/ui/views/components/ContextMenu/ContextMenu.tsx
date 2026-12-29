@@ -32,6 +32,7 @@ import MacromoleculeMenuItems from './menuItems/MacromoleculeMenuItems';
 import { ketcherProvider } from 'ketcher-core';
 import AttachmentPointLabelMenuItems from './menuItems/AttachmentPointLabelMenuItems';
 import AttachmentGroupMenuItems from './menuItems/AttachmentGroupMenuItems';
+import RepeatingUnitMenuItems from './menuItems/RepeatingUnitMenuItems';
 
 const props: Partial<MenuProps> = {
   animation: false,
@@ -302,6 +303,19 @@ const ContextMenu: FC = () => {
             }
           >
             <AttachmentPointLabelMenuItems />
+          </Menu>
+
+          <Menu
+            {...props}
+            id={CONTEXT_MENU_ID.FOR_REPEATING_UNIT + ketcherId}
+            onVisibilityChange={(visible) =>
+              trackVisibility(
+                CONTEXT_MENU_ID.FOR_REPEATING_UNIT + ketcherId,
+                visible,
+              )
+            }
+          >
+            <RepeatingUnitMenuItems />
           </Menu>
         </>,
         ketcherEditorRootElement,

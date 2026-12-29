@@ -126,6 +126,7 @@ import type {
   ToolConstructorInterface,
   ToolEventHandlerName,
 } from './tool/Tool';
+import type { TypedLabel } from './tool/helper/typedLabel';
 import { getSelectionMap, getStructCenter } from './utils/structLayout';
 import { createMonomerCreationWizardZoomCalculator } from './utils/monomerCreationWizardZoom';
 import { isNumber } from 'lodash';
@@ -273,6 +274,8 @@ export type FinishNewMonomersCreationData = {
 
 class Editor implements KetcherEditor {
   ketcherId: string;
+  // To be put on other atoms by a key
+  lastTypedLabel?: TypedLabel;
   #origin?: Action | null;
   render: Render;
   private readonly getMonomerCreationWizardZoom =

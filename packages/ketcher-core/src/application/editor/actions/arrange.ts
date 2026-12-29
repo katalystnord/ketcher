@@ -1,5 +1,6 @@
 import type { ReStruct } from 'application/render';
 import { type Struct, Vec2 } from 'domain/entities';
+import { getHeldArrowIds } from 'domain/entities/heldArrow';
 import { getMolecules } from 'domain/entities/polymerChain';
 import { IMAGE_KEY, MULTITAIL_ARROW_KEY } from 'domain/constants';
 import { Action } from './action';
@@ -103,10 +104,14 @@ export function getPieces(struct: Struct, selection: ArrangeableItems) {
       ),
     );
 
+  // Arrows that hold on to a molecule go along with it.
+  const heldArrows = getHeldArrowIds(struct);
   OBJECT_KEYS.forEach((key) =>
-    selection[key]?.forEach((id) =>
-      addPiece({ [key]: [id] }, getObjectPoints(struct, key, id)),
-    ),
+    selection[key]
+      ?.filter((id) => key !== 'rxnArrows' || !heldArrows.has(id))
+      .forEach((id) =>
+        addPiece({ [key]: [id] }, getObjectPoints(struct, key, id)),
+      ),
   );
   return pieces;
 }

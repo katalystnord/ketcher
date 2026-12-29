@@ -27,7 +27,11 @@ import Recognize from '../../process/Recognize/Recognize';
 import { fileOpener } from '../../../../../utils/';
 import { DialogActionButton } from './components/DialogActionButton';
 import { ViewSwitcher } from './components/ViewSwitcher';
-import { getFormatMimeTypeByFileName, ketcherProvider } from 'ketcher-core';
+import {
+  getFormatMimeTypeByFileName,
+  ketcherProvider,
+  type Sk2Result,
+} from 'ketcher-core';
 import { useAppContext } from 'src/hooks';
 
 type OpenResult = {
@@ -134,6 +138,16 @@ const Open: FC<Props> = (props) => {
         setStructStr('');
         setStructList(fileContent.structures);
         setCurrentState(MODAL_STATES.presentationViewer);
+      } else if (fileContent.leftOut) {
+        const { ket, leftOut } = fileContent as Sk2Result;
+        if (leftOut.length > 0) {
+          const what = leftOut
+            .map((name) => t(`dialogs:document.open.leftOut.${name}`))
+            .join(', ');
+          errorHandler(t('dialogs:document.open.notEverythingRead', { what }));
+        }
+        setStructStr(ket);
+        setCurrentState(MODAL_STATES.textEditor);
       } else {
         setStructStr(fileContent);
         setCurrentState(MODAL_STATES.textEditor);

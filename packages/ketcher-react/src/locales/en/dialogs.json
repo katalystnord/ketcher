@@ -51,7 +51,13 @@
       "dialogTitle": "Open structure",
       "openAsNewProject": "Open as New Project",
       "passwordProtectedError": "Report that we can't open it - may be it is password protected",
-      "errorProcessingFile": "Error processing file"
+      "errorProcessingFile": "Error processing file",
+      "notEverythingRead": "Not everything in this file can be shown. Left out: {what}.",
+      "leftOut": {
+        "object": "an embedded object",
+        "damaged": "something that is damaged",
+        "unknown": "something of an unknown kind"
+      }
     },
     "openOptions": {
       "pasteFromClipboard": "Paste from clipboard",
@@ -227,6 +233,16 @@
     "sgroupDialog": {
       "dialogTitle": "S-Group Properties",
       "typeLabel": "Type"
+    },
+    "writeOutUnits": {
+      "dialogTitle": "Write Out Units",
+      "count": "Number of units",
+      "problems": {
+        "noUnit": "These brackets do not enclose a repeating unit.",
+        "ring": "The two ends of this unit are connected to each other outside of the brackets.",
+        "differentBonds": "The two bonds that the brackets are on must be of the same type.",
+        "unknownOrder": "How the units follow each other is not known: this one is marked either/unknown."
+      }
     },
     "labelEditDialog": {
       "dialogTitle": "Label Edit"

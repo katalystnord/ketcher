@@ -22,6 +22,8 @@ import {
   type CheckResult,
   type LayoutResult,
   keepBracketShapes,
+  putHeldArrowsBack,
+  removeHeldArrows,
 } from 'ketcher-core';
 import { appUpdate } from '../options/actions';
 import { setStruct } from '../options';
@@ -211,6 +213,7 @@ export function serverTransform(
         );
         const loadedStruct = new KetSerializer().deserialize(res.struct);
         keepBracketShapes(sentStruct, loadedStruct);
+        putHeldArrowsBack(sentStruct, loadedStruct);
 
         await dispatch(
           load(loadedStruct, {
@@ -286,6 +289,9 @@ export async function serverCall<T>(
 
   if (method === 'layout') {
     resetStereoFlagsPosition(currentStruct);
+  }
+  if (method !== 'calculate' && method !== 'check') {
+    removeHeldArrows(currentStruct);
   }
 
   const ketSerializer = new KetSerializer();

@@ -8,6 +8,8 @@ import {
   fromArrowResizing,
   fromMultipleMove,
   assert,
+  RxnArrow,
+  Vec2,
 } from 'ketcher-core';
 import { ArrowTool } from './arrowTool';
 
@@ -26,6 +28,15 @@ export class ReactionArrowMoveTool
     const reArrow = this.reStruct.rxnArrows.get(closestItem.id);
     assert(reArrow != null);
     reArrow.isResizing = isResizing;
+  }
+
+  private isEndOfCurvedArrow(closestItem: ReactionArrowClosestItem) {
+    const arrow = this.reStruct.molecule.rxnArrows.get(closestItem.id);
+    const isAt = (end: Vec2) =>
+      closestItem.ref != null && Vec2.dist(end, closestItem.ref) < 1e-3;
+    return Boolean(
+      arrow && RxnArrow.isElliptical(arrow) && arrow.pos.some(isAt),
+    );
   }
 
   mousedown(event: PointerEvent, closestItem: ReactionArrowClosestItem) {
@@ -48,12 +59,15 @@ export class ReactionArrowMoveTool
     const offset = this.getOffset(event, originalPosition);
     if (closestItem.ref) {
       this.updateResizingState(closestItem, true);
-      const isSnappingEnabled = !event.ctrlKey;
+      const spot = this.isEndOfCurvedArrow(closestItem)
+        ? this.findSpot(current)
+        : null;
+      const isSnappingEnabled = !event.ctrlKey && !spot;
       return fromArrowResizing(
         this.reStruct,
         closestItem.id,
         offset,
-        current,
+        spot ?? current,
         closestItem.ref,
         isSnappingEnabled,
       );
@@ -72,6 +86,7 @@ export class ReactionArrowMoveTool
   ) {
     if (dragContext.action) {
       this.updateResizingState(dragContext.closestItem, false);
+      this.editor.hover(null);
     }
     return dragContext.action;
   }

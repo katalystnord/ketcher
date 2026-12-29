@@ -19,7 +19,7 @@ export function getHapticBondEndPosition(start: Vec2, end: Vec2) {
   return start.addScaled(Vec2.diff(end, start), HAPTIC_BOND_LENGTH_FACTOR);
 }
 
-const HAPTIC_BOND_ALLOWED_METALS = new Set([
+export const HAPTIC_BOND_ALLOWED_METALS = new Set([
   'Sc',
   'Ti',
   'V',

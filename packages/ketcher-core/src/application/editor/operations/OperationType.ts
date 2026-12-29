@@ -49,6 +49,7 @@ export const OperationType = Object.freeze({
   RXN_ARROW_MOVE: 'Move rxn arrow',
   RXN_ARROW_ROTATE: 'Rotate rxn arrow',
   RXN_ARROW_RESIZE: 'Resize rxn arrow',
+  RXN_ARROW_RESHAPE: 'Reshape rxn arrow',
   RXN_PLUS_ADD: 'Add rxn plus',
   RXN_PLUS_DELETE: 'Delete rxn plus',
   RXN_PLUS_MOVE: 'Move rxn plus',

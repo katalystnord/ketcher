@@ -51,7 +51,13 @@
       "dialogTitle": "Abrir estructura",
       "openAsNewProject": "Abrir como nuevo proyecto",
       "passwordProtectedError": "Informar de que no podemos abrirlo: puede estar protegido con contraseña",
-      "errorProcessingFile": "Error al procesar el archivo"
+      "errorProcessingFile": "Error al procesar el archivo",
+      "notEverythingRead": "No se puede mostrar todo el contenido de este archivo. Se omite: {what}.",
+      "leftOut": {
+        "object": "un objeto incrustado",
+        "damaged": "algo que está dañado",
+        "unknown": "algo de un tipo desconocido"
+      }
     },
     "openOptions": {
       "pasteFromClipboard": "Pegar desde el portapapeles",
@@ -227,6 +233,16 @@
     "sgroupDialog": {
       "dialogTitle": "Propiedades del grupo S",
       "typeLabel": "Tipo"
+    },
+    "writeOutUnits": {
+      "dialogTitle": "Escribir unidades",
+      "count": "Número de unidades",
+      "problems": {
+        "noUnit": "Estos corchetes no encierran una unidad repetitiva.",
+        "ring": "Los dos extremos de esta unidad están conectados entre sí fuera de los corchetes.",
+        "differentBonds": "Los dos enlaces en los que están los corchetes deben ser del mismo tipo.",
+        "unknownOrder": "No se sabe cómo se suceden las unidades: esta está marcada como cualquiera/desconocida."
+      }
     },
     "labelEditDialog": {
       "dialogTitle": "Editar etiqueta"

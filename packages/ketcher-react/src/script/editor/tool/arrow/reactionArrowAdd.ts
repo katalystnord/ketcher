@@ -1,4 +1,5 @@
 import {
+  RxnArrow,
   type RxnArrowMode,
   type Action,
   Vec2,
@@ -11,6 +12,7 @@ import {
 } from 'ketcher-core';
 import type { Editor } from '../../Editor';
 import type { ArrowAddTool } from './arrow.types';
+import { ArrowTool } from './arrowTool';
 
 interface BaseDragContext {
   p0: Vec2;
@@ -29,23 +31,29 @@ interface DragContextInProgress extends BaseDragContext {
 
 type ReactionArrowDragContext = InitialDragContext | DragContextInProgress;
 
-export class ReactionArrowAddTool implements ArrowAddTool {
+export class ReactionArrowAddTool extends ArrowTool implements ArrowAddTool {
   static readonly MIN_LENGTH = 0.5;
   static readonly DEFAULT_LENGTH = 1;
 
   private dragCtx: ReactionArrowDragContext | null = null;
 
   constructor(
-    private readonly editor: Editor,
+    editor: Editor,
     private readonly mode: RxnArrowMode,
-  ) {}
-
-  private get render() {
-    return this.editor.render;
+  ) {
+    super(editor);
   }
 
-  private get reStruct() {
-    return this.render.ctab;
+  /** A curved arrow goes from and to an atom or bond, if there is one here. */
+  private findHeldEnd(position: Vec2): Vec2 | null {
+    return RxnArrow.isElliptical({ mode: this.mode })
+      ? this.findSpot(position)
+      : null;
+  }
+
+  /** Shows, before drawing, what an arrow would hold on to. */
+  showHolder(event: MouseEvent) {
+    this.findHeldEnd(CoordinateTransformation.pageToModel(event, this.render));
   }
 
   private getArrowWithMinimalLengthEnd(start: Vec2, end: Vec2 | null): Vec2 {
@@ -83,11 +91,13 @@ export class ReactionArrowAddTool implements ArrowAddTool {
 
   private addNewArrowWithClicking(event) {
     const ci = this.editor.findItem(event, ['rxnArrows']);
-    const p0 = CoordinateTransformation.pageToModel(event, this.render);
+    const position = CoordinateTransformation.pageToModel(event, this.render);
 
     if (ci) {
       return;
     }
+
+    const p0 = this.findHeldEnd(position) ?? position;
 
     const pos = [p0, this.getArrowWithMinimalLengthEnd(p0, null)];
     this.editor.update(fromArrowAddition(this.reStruct, pos, this.mode));
@@ -100,8 +110,9 @@ export class ReactionArrowAddTool implements ArrowAddTool {
   }
 
   mousedown(event: MouseEvent) {
+    const position = CoordinateTransformation.pageToModel(event, this.render);
     this.dragCtx = {
-      p0: CoordinateTransformation.pageToModel(event, this.render),
+      p0: this.findHeldEnd(position) ?? position,
       action: null,
       itemId: null,
     };
@@ -109,7 +120,9 @@ export class ReactionArrowAddTool implements ArrowAddTool {
 
   mousemove(event: MouseEvent) {
     if (!this.dragCtx) return;
-    const current = CoordinateTransformation.pageToModel(event, this.render);
+    const position = CoordinateTransformation.pageToModel(event, this.render);
+    const heldEnd = this.findHeldEnd(position);
+    const current = heldEnd ?? position;
     const diff = current.sub(this.dragCtx.p0);
     if (this.dragCtx.action) {
       this.dragCtx.action.perform(this.reStruct);
@@ -140,7 +153,7 @@ export class ReactionArrowAddTool implements ArrowAddTool {
     const dragCtx = this.dragCtx;
     assert(dragCtx?.action != null);
     this.updateResizingState(dragCtx.itemId, true);
-    const isSnappingEnabled = !event.ctrlKey;
+    const isSnappingEnabled = !event.ctrlKey && !heldEnd;
     dragCtx.action = fromArrowResizing(
       this.reStruct,
       dragCtx.itemId,
@@ -154,6 +167,7 @@ export class ReactionArrowAddTool implements ArrowAddTool {
 
   mouseup(event: MouseEvent) {
     if (!this.dragCtx) return;
+    this.editor.hover(null);
     if (this.dragCtx.action) {
       this.dragCtx = this.addNewArrowWithDragging(this.dragCtx);
       this.editor.update(this.dragCtx.action);

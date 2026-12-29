@@ -14,6 +14,9 @@
  * limitations under the License.
  ***************************************************************************/
 
-export type FileContent = string | { structures: string[]; isPPTX: boolean };
+import type { Sk2Result } from 'ketcher-core';
+
+export type FileContent =
+  string | { structures: string[]; isPPTX: boolean } | Sk2Result;
 
 export type OpenerFunction = (file: File) => Promise<FileContent>;

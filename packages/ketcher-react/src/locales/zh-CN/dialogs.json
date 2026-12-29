@@ -51,7 +51,13 @@
       "dialogTitle": "打开结构",
       "openAsNewProject": "作为新项目打开",
       "passwordProtectedError": "报告无法打开该文件 —— 可能受密码保护",
-      "errorProcessingFile": "处理文件时出错"
+      "errorProcessingFile": "处理文件时出错",
+      "notEverythingRead": "无法显示此文件中的全部内容。已省略：{what}。",
+      "leftOut": {
+        "object": "嵌入对象",
+        "damaged": "已损坏的内容",
+        "unknown": "未知类型的内容"
+      }
     },
     "openOptions": {
       "pasteFromClipboard": "从剪贴板粘贴",
@@ -227,6 +233,16 @@
     "sgroupDialog": {
       "dialogTitle": "S-基团属性",
       "typeLabel": "类型"
+    },
+    "writeOutUnits": {
+      "dialogTitle": "展开重复单元",
+      "count": "单元数量",
+      "problems": {
+        "noUnit": "这些括号没有包围重复单元。",
+        "ring": "该单元的两端在括号外彼此相连。",
+        "differentBonds": "括号所在的两个键必须为相同类型。",
+        "unknownOrder": "单元的连接顺序未知：该单元标记为任意/未知。"
+      }
     },
     "labelEditDialog": {
       "dialogTitle": "标签编辑"

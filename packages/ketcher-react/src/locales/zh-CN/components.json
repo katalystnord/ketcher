@@ -11,6 +11,9 @@
       "across": "水平分布",
       "down": "垂直分布"
     },
+    "turnMoleculeMenu": "旋转分子",
+    "turnMolecule": { "level": "键水平", "upright": "键竖直" },
+    "writeOutUnitsEllipsis": "展开重复单元…",
     "editEllipsis": "编辑…",
     "editSelectedAtomsEllipsis": "编辑选中的原子…",
     "editSelectedBondsEllipsis": "编辑选中的键…",

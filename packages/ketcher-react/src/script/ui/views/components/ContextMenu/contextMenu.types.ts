@@ -12,6 +12,7 @@ export enum CONTEXT_MENU_ID {
   FOR_MULTITAIL_ARROW = 'context-menu-for-multiple-arrowed',
   FOR_MACROMOLECULE = 'context-menu-for-macromolecule',
   FOR_ATTACHMENT_POINT_LABEL = 'context-menu-for-attachment-point-label',
+  FOR_REPEATING_UNIT = 'context-menu-for-repeating-unit',
 }
 
 interface BaseContextMenuProps {
@@ -87,6 +88,11 @@ export interface AttachmentPointLabelContextMenuProps extends BaseContextMenuPro
   attachmentPointName: AttachmentPointName;
 }
 
+export interface RepeatingUnitContextMenuProps extends BaseContextMenuProps {
+  id: string;
+  sgroupId: number;
+}
+
 export type ContextMenuProps =
   | BondsContextMenuProps
   | AtomContextMenuProps
@@ -96,7 +102,8 @@ export type ContextMenuProps =
   | RGroupAttachmentPointContextMenuProps
   | MultitailArrowContextMenuProps
   | MacromoleculeContextMenuProps
-  | AttachmentPointLabelContextMenuProps;
+  | AttachmentPointLabelContextMenuProps
+  | RepeatingUnitContextMenuProps;
 
 export interface MenuItemsProps<T extends ContextMenuProps> {
   triggerEvent?: TriggerEvent;

@@ -14,6 +14,8 @@
  * limitations under the License.
  ***************************************************************************/
 
+import { convertSk2ToKet } from 'ketcher-core';
+
 export type FileOpener = typeof throughFileReader;
 
 export function fileOpener() {
@@ -26,7 +28,18 @@ export function fileOpener() {
   });
 }
 
-function throughFileReader(file: File): Promise<string> {
+export const isSk2FileName = (name: string) => /\.sk2$/i.test(name);
+
+async function throughFileReader(
+  file: File,
+  onLeftOut?: () => void,
+): Promise<string> {
+  if (isSk2FileName(file.name)) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const { ket, leftOut } = convertSk2ToKet(bytes);
+    if (leftOut.length > 0) onLeftOut?.();
+    return ket;
+  }
   return new Promise((resolve, reject) => {
     const rd = new FileReader();
 

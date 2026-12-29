@@ -11,6 +11,9 @@
       "across": "Distribute horizontally",
       "down": "Distribute vertically"
     },
+    "turnMoleculeMenu": "Turn Molecule",
+    "turnMolecule": { "level": "Bond level", "upright": "Bond upright" },
+    "writeOutUnitsEllipsis": "Write out units...",
     "editEllipsis": "Edit...",
     "editSelectedAtomsEllipsis": "Edit selected atoms...",
     "editSelectedBondsEllipsis": "Edit selected bonds...",

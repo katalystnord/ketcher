@@ -31,7 +31,9 @@ import {
   TextMove,
   ImageMove,
   MultitailArrowMove,
+  RxnArrowReshape,
 } from '../operations';
+import { type ArrowForm, getArrowsAfterMove } from 'domain/entities/heldArrow';
 import { Pile } from 'domain/entities/pile';
 import { RGroup } from 'domain/entities/rgroup';
 import { Vec2 } from 'domain/entities/vec2';
@@ -49,6 +51,7 @@ export function fromMultipleMove(restruct, lists, d: Vec2) {
   const struct = restruct.molecule;
   const loops = new Pile<number>();
   const atomsToInvalidate = new Pile<number>();
+  let heldArrows = new Map<number, ArrowForm>();
 
   if (lists.atoms) {
     const atomSet = new Pile<number>(lists.atoms);
@@ -99,6 +102,16 @@ export function fromMultipleMove(restruct, lists, d: Vec2) {
       });
     });
 
+    heldArrows = getArrowsAfterMove(
+      struct,
+      new Set([...atomSet, ...[...relatedSgroups].flatMap((sg) => sg.atoms)]),
+      new Set(lists.rxnArrows),
+      (position) => position.add(d),
+    );
+    heldArrows.forEach((form, id) => {
+      action.addOp(new RxnArrowReshape(id, form));
+    });
+
     if (lists.sgroupData?.length === 0) {
       relatedSgroups.forEach((sg) => {
         action.addOp(new SGroupDataMove(sg.id, d));
@@ -108,7 +121,9 @@ export function fromMultipleMove(restruct, lists, d: Vec2) {
 
   if (lists.rxnArrows) {
     lists.rxnArrows.forEach((rxnArrow) => {
-      action.addOp(new RxnArrowMove(rxnArrow, d, true));
+      if (!heldArrows.has(rxnArrow)) {
+        action.addOp(new RxnArrowMove(rxnArrow, d, true));
+      }
     });
   }
 

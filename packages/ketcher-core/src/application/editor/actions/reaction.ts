@@ -15,10 +15,12 @@
  ***************************************************************************/
 
 import type { ReStruct } from 'application/render';
+import type { ArrowForm } from 'domain/entities/heldArrow';
 import type { Vec2 } from 'domain/entities/vec2';
 import {
   RxnArrowAdd,
   RxnArrowDelete,
+  RxnArrowReshape,
   RxnArrowResize,
   RxnPlusAdd,
   RxnPlusDelete,
@@ -44,6 +46,16 @@ export function fromArrowResizing(
   action.addOp(
     new RxnArrowResize(id, d, current, anchor, false, isSnappingEnabled),
   );
+  return action.perform(restruct);
+}
+
+/** Gives arrows other ends, and bends them another way. */
+export function fromArrowsReshaping(
+  restruct: ReStruct,
+  arrows: Map<number, ArrowForm>,
+) {
+  const action = new Action();
+  arrows.forEach((form, id) => action.addOp(new RxnArrowReshape(id, form)));
   return action.perform(restruct);
 }
 

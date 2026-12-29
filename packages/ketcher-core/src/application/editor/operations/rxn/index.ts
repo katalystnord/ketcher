@@ -159,4 +159,5 @@ export { RxnArrowAdd, RxnArrowDelete };
 export * from './RxnArrowMove';
 export * from './RxnArrowRotate';
 export * from './RxnArrowResize';
+export * from './RxnArrowReshape';
 export * from './plus';

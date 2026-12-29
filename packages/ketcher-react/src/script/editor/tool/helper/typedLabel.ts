@@ -24,6 +24,7 @@ export function getTypedLabelAction(
   typed: TypedLabel,
   target: Target,
 ): Action {
+  editor.lastTypedLabel = typed;
   const restruct = editor.render.ctab;
   const template =
     'group' in typed

@@ -19,6 +19,7 @@ export * from './rgroupAttachmentPoint';
 export * from './rotate';
 export * from './sgroup';
 export * from './repeatingUnit';
+export * from './unitWriteOut';
 export * from './arrange';
 export * from './simpleobject';
 export * from './template';

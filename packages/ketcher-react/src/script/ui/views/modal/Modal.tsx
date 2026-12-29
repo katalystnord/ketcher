@@ -68,6 +68,7 @@ const DRAGGABLE_DIALOGS = new Set([
   'rgroupLogic',
   'save',
   'sgroup',
+  'writeOutUnits',
   'text',
   'info-modal',
 ]);

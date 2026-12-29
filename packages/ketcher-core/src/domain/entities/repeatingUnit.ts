@@ -21,6 +21,12 @@ export interface UnitBracket {
 
 type AtomAndOutside = readonly [inside: number, outside: number];
 
+export interface BondOut {
+  bondId: number;
+  inside: number;
+  outside: number;
+}
+
 // The first that keeps clear of other atoms is taken, or else the last.
 const BRACKET_HEIGHTS = [1.5, 1.2, 0.9];
 const ATOM_CLEARANCE = 0.35;
@@ -62,6 +68,48 @@ function getBondsOut(struct: Struct, atoms: Set<number>): AtomAndOutside[] {
   return result;
 }
 
+/** The bonds that lead out of a group of atoms, from left to right, or down. */
+export function getSortedBondsOut(
+  struct: Struct,
+  atoms: ReadonlySet<number>,
+): BondOut[] {
+  const bondsOut = [...struct.bonds.entries()]
+    .filter(([, { begin, end }]) => atoms.has(begin) !== atoms.has(end))
+    .map(([bondId, bond]) => {
+      const { begin, end } = bond;
+      const [inside, outside] = atoms.has(begin) ? [begin, end] : [end, begin];
+      return { bondId, inside, outside, center: bond.getCenter(struct) };
+    });
+  return bondsOut
+    .sort(({ center: a }, { center: b }) =>
+      Math.abs(a.x - b.x) < 1e-3 ? a.y - b.y : a.x - b.x,
+    )
+    .map(({ bondId, inside, outside }) => ({ bondId, inside, outside }));
+}
+
+/** The atoms that can be reached from one, not going over some bonds. */
+export function getConnectedAtoms(
+  struct: Struct,
+  start: number,
+  cutBondIds: number[],
+): Set<number> {
+  const neighbors = new Map<number, number[]>();
+  struct.bonds.forEach(({ begin, end }, bondId) => {
+    if (cutBondIds.includes(bondId)) return;
+    neighbors.set(begin, [...(neighbors.get(begin) ?? []), end]);
+    neighbors.set(end, [...(neighbors.get(end) ?? []), begin]);
+  });
+
+  const part = new Set<number>();
+  const queue = [start];
+  for (let atom = queue.pop(); atom !== undefined; atom = queue.pop()) {
+    if (part.has(atom)) continue;
+    part.add(atom);
+    queue.push(...(neighbors.get(atom) ?? []));
+  }
+  return part;
+}
+
 /** Whether brackets on bonds can go around these atoms. */
 export function isRepeatingUnit(
   struct: Struct,
@@ -86,23 +134,8 @@ export function getUnitBetweenBonds(
     return null;
   }
 
-  const neighbors = new Map<number, number[]>();
-  struct.bonds.forEach(({ begin, end }, bondId) => {
-    if (bondId === firstBondId || bondId === secondBondId) return;
-    neighbors.set(begin, [...(neighbors.get(begin) ?? []), end]);
-    neighbors.set(end, [...(neighbors.get(end) ?? []), begin]);
-  });
-
-  const getPart = (start: number) => {
-    const part = new Set<number>();
-    const queue = [start];
-    for (let atom = queue.pop(); atom !== undefined; atom = queue.pop()) {
-      if (part.has(atom)) continue;
-      part.add(atom);
-      queue.push(...(neighbors.get(atom) ?? []));
-    }
-    return part;
-  };
+  const getPart = (start: number) =>
+    getConnectedAtoms(struct, start, [firstBondId, secondBondId]);
   // Each bond has one end in the unit and one outside.
   const isCutOff = (part: Set<number>) =>
     [first, second].every(
@@ -219,7 +252,7 @@ function getBracketsAroundAtoms(
 }
 
 /** The atoms of a collapsed group are all seen in one place. */
-function getVisiblePosition(struct: Struct, atomId: number): Vec2 {
+export function getVisiblePosition(struct: Struct, atomId: number): Vec2 {
   const atom = struct.atoms.get(atomId);
   if (!atom) {
     return new Vec2();

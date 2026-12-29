@@ -30,6 +30,7 @@ export * from './rxnArrow';
 export * from './rxnPlus';
 export * from './sgroup';
 export * from './repeatingUnit';
+export * from './heldArrow';
 export * from './polymerChain';
 export * from './sgroupForest';
 export * from './simpleObject';

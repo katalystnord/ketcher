@@ -7,8 +7,8 @@ import {
   Scale,
 } from 'ketcher-core';
 
-type ArrowKey = 'ArrowUp' | 'ArrowDown' | 'ArrowRight' | 'ArrowLeft';
-const destinationVectorMapping: { [key in ArrowKey]: Vec2 } = {
+export type ArrowKey = 'ArrowUp' | 'ArrowDown' | 'ArrowRight' | 'ArrowLeft';
+export const ARROW_KEY_DIRECTIONS: { [key in ArrowKey]: Vec2 } = {
   ArrowUp: new Vec2(0, -1),
   ArrowDown: new Vec2(0, 1),
   ArrowRight: new Vec2(1, 0),
@@ -31,7 +31,7 @@ export function moveSelectedItems(
 ) {
   const getFasterStep = (vec: Vec2) => vec.scaled(10);
   const selectedItems = editor.explicitSelected();
-  const destinationVectorInCanvas = destinationVectorMapping[key];
+  const destinationVectorInCanvas = ARROW_KEY_DIRECTIONS[key];
   const destinationVector = Scale.canvasToModel(
     destinationVectorInCanvas,
     editor.render.options,

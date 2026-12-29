@@ -51,7 +51,14 @@ import {
   initAbbreviationLookup,
   showAbbreviationLookup,
 } from './abbreviationLookup';
-import { isArrowKey, moveSelectedItems } from './moveSelectedItems';
+import { getNextAtomId } from './goToAtom';
+import {
+  ARROW_KEY_DIRECTIONS,
+  type ArrowKey,
+  isArrowKey,
+  moveSelectedItems,
+} from './moveSelectedItems';
+import type { Editor as MicromoleculesEditor } from '../../editor';
 import {
   handleHotkeyOverItem,
   handleTypedLabel,
@@ -338,7 +345,12 @@ function keyHandle(dispatch, getState, hotKeys, event) {
     event.preventDefault();
     // The dialog this opens would take the same key as its OK.
     event.stopPropagation();
-    void handleTypedLabel({ hoveredItem, editor, dispatch });
+    void handleTypedLabel({
+      hoveredItem,
+      editor,
+      dispatch,
+      isRepeated: event.shiftKey,
+    });
     return;
   }
 
@@ -368,7 +380,27 @@ function keyHandle(dispatch, getState, hotKeys, event) {
   }
 
   if (isArrowKey(event.key)) {
-    moveSelectedItems(editor, event.key, event.shiftKey);
+    if (editor.selection()) {
+      moveSelectedItems(editor, event.key, event.shiftKey);
+    } else if (hoveredItem) {
+      goToNextAtom(editor, hoveredItem, event.key);
+    }
+  }
+}
+
+/** Goes to the atom beside the one under the cursor, until that is moved. */
+function goToNextAtom(
+  editor: MicromoleculesEditor,
+  hoveredItem: Record<string, number>,
+  key: ArrowKey,
+) {
+  const atomId = getNextAtomId(
+    editor.struct(),
+    hoveredItem,
+    ARROW_KEY_DIRECTIONS[key],
+  );
+  if (atomId !== null) {
+    editor.hover({ map: 'atoms', id: atomId });
   }
 }
 
