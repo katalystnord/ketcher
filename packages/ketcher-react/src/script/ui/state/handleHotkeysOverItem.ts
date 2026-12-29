@@ -39,6 +39,7 @@ import {
 import type { TemplateToolInput } from '../../editor/tool/template.types';
 import {
   getTypedLabelAction,
+  rememberLabel,
   type TypedLabel,
 } from '../../editor/tool/helper/typedLabel';
 import { dispatchMonomerOrGroupDialog } from '../../editor/tool/monomerDialog.helpers';
@@ -325,6 +326,7 @@ function handleAtomTool({ hoveredItemId, newAction, editor }: HandlersProps) {
     atomProps,
     true,
   );
+  rememberLabel(editor, atomProps);
   editor.update(updatedAtoms);
 }
 
@@ -354,6 +356,7 @@ function handleSgroupsTool({
       true,
     ),
   );
+  rememberLabel(editor, atomProps);
   editor.update(action);
 }
 
@@ -412,8 +415,8 @@ export async function growTwoMethyls(editor: Editor, dispatch: Dispatch) {
 }
 
 /**
- * Type what an atom, or a contracted group, is. Or put there what was typed
- * last, if anything was.
+ * Type what an atom, or a contracted group, is. Or put there the label that was
+ * given last, by typing, by a key or by a tool, if there was one.
  */
 export async function handleTypedLabel({
   hoveredItem,
@@ -441,7 +444,7 @@ export async function handleTypedLabel({
 
   try {
     const label =
-      (isRepeated && editor.lastTypedLabel) ||
+      (isRepeated && editor.lastLabel) ||
       (await openDialog(dispatch, 'labelEdit', {
         ...atom,
         ...(group && { letter: group.data.name }),

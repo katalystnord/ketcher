@@ -274,8 +274,8 @@ export type FinishNewMonomersCreationData = {
 
 class Editor implements KetcherEditor {
   ketcherId: string;
-  // To be put on other atoms by a key
-  lastTypedLabel?: TypedLabel;
+  // The label an atom was given last, to be put on others by a key
+  lastLabel?: TypedLabel;
   #origin?: Action | null;
   render: Render;
   private readonly getMonomerCreationWizardZoom =

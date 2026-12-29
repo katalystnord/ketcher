@@ -38,7 +38,7 @@ import type { Tool } from './Tool';
 import type { AtomToolDragContext } from './atom.types';
 import { deleteFunctionalGroups } from './helper/deleteFunctionalGroups';
 import { getGroupIdsFromItemArrays } from './helper/getGroupIdsFromItems';
-import { getTypedLabelAction } from './helper/typedLabel';
+import { getTypedLabelAction, rememberLabel } from './helper/typedLabel';
 import { dispatchMonomerOrGroupDialog } from './monomerDialog.helpers';
 
 class AtomTool implements Tool {
@@ -95,6 +95,7 @@ class AtomTool implements Tool {
         action.mergeWith(
           fromAtomsAttributes(struct, updatedAtoms, atomProps, true),
         );
+        rememberLabel(editor, atomProps);
         editor.update(action);
         editor.selection(null);
         this.editor.hoverIcon.hide();
@@ -351,7 +352,11 @@ class AtomTool implements Tool {
 
     delete this.dragCtx;
 
-    editor.update(dragCtx.action ? action.mergeWith(dragCtx.action) : action);
+    const result = dragCtx.action ? action.mergeWith(dragCtx.action) : action;
+    if (result.operations.length > 0) {
+      rememberLabel(editor, atomProps);
+    }
+    editor.update(result);
   }
 }
 

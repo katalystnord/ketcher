@@ -341,7 +341,12 @@ function keyHandle(dispatch, getState, hotKeys, event) {
     return;
   }
 
-  if (key === 'Enter' && hoveredItem && !render.options.viewOnlyMode) {
+  if (
+    event.key === 'Enter' &&
+    !(event.ctrlKey || event.altKey || event.metaKey) &&
+    hoveredItem &&
+    !render.options.viewOnlyMode
+  ) {
     event.preventDefault();
     // The dialog this opens would take the same key as its OK.
     event.stopPropagation();

@@ -12,8 +12,21 @@ import type Editor from '../../Editor';
 import { createInternalTemplate, getAngleFromEvent } from '../template.helpers';
 import { deleteFunctionalGroups } from './deleteFunctionalGroups';
 
-/** What was typed: an element with its charge, or a group such as Boc. */
+/** An element with its charge, or a group such as Boc. */
 export type TypedLabel = AtomAttributes | { group: Struct };
+
+/** Keeps the label that a key or a tool has just given, to be repeated. */
+export function rememberLabel(
+  editor: Editor,
+  atomProps: Partial<AtomAttributes>,
+) {
+  editor.lastLabel = {
+    charge: null,
+    isotope: null,
+    radical: 0,
+    ...atomProps,
+  } as TypedLabel;
+}
 
 type Target =
   { atomId: number; contractedGroupId?: number } | { position: Vec2 };
@@ -24,7 +37,7 @@ export function getTypedLabelAction(
   typed: TypedLabel,
   target: Target,
 ): Action {
-  editor.lastTypedLabel = typed;
+  editor.lastLabel = typed;
   const restruct = editor.render.ctab;
   const template =
     'group' in typed

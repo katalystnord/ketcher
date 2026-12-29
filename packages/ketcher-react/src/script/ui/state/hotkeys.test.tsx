@@ -115,6 +115,39 @@ describe('Hot keys', () => {
     expect(screen.getByTestId('select-lasso').className).toContain('selected');
   });
 
+  it.each(['Enter', 'NumpadEnter'])(
+    'repeats the label that a key gave with Shift+%s',
+    async (code) => {
+      const { editor, store } = renderWithMockStore(<LeftToolbarContainer />);
+      try {
+        const struct = editor.struct();
+        const update = vi.fn();
+        const atoms = new Map(
+          [...struct.atoms].map(([id, a]) => [id, { a, hover: id === 0 }]),
+        );
+        Object.assign(editor, { update });
+        Object.assign(editor.render.ctab, {
+          atoms,
+          getBondEndpoint: () => undefined,
+          markAtom: vi.fn(),
+          markBond: vi.fn(),
+        });
+
+        fireEvent.keyDown(document, { code: 'KeyN', key: 'n' });
+        await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+        atoms.forEach((atom, id) => (atom.hover = id === 1));
+        fireEvent.keyDown(document, { code, key: 'Enter', shiftKey: true });
+        await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+
+        const labels = [...struct.atoms.values()].map(({ label }) => label);
+        expect(labels).toEqual(['N', 'N']);
+        expect(store.getState().modal).toBeNull();
+      } finally {
+        store.dispatch(removeKeydownListener(document));
+      }
+    },
+  );
+
   // Regression test for https://github.com/epam/ketcher/issues/3152:
   // '0' (Any Bond) was missing from the shortcutKeys list used to tell a
   // repeated shortcut press apart from the start of an abbreviation search,
