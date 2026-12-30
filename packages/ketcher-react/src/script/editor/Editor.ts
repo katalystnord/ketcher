@@ -92,6 +92,7 @@ import {
   Visel,
   paperPathFromSVGElement,
   assert,
+  fromIonsJoiningUnits,
 } from 'ketcher-core';
 import {
   DOMSubscription,
@@ -4082,6 +4083,9 @@ class Editor implements KetcherEditor {
       this.render.update(true, null); // force
     } else {
       if (!shouldIgnoreHistory && !action.isDummy(this.render.ctab)) {
+        if (!this.isMonomerCreationWizardActive) {
+          action.mergeWith(fromIonsJoiningUnits(this.render.ctab));
+        }
         this.addHistoryAction(action);
       }
       this.render.update(false, null);

@@ -13,6 +13,8 @@ const PREFIX = 'dialogs:process.analyse.polymer';
 
 interface Props {
   chains: PolymerChain[];
+  // Ions that belong to none of them
+  ionsLeftOut?: string[];
   decimalPlaces: number;
 }
 
@@ -128,7 +130,12 @@ function ChainValues({
 }
 
 /** Polymers: end groups, units, and what a chain weighs with n of them. */
-function PolymerValues({ chains, decimalPlaces }: Readonly<Props>) {
+function PolymerValues({
+  chains,
+  ionsLeftOut = [],
+  decimalPlaces,
+}: Readonly<Props>) {
+  const { t } = useTranslation(['dialogs']);
   return (
     <>
       {chains.map((chain) => (
@@ -138,6 +145,12 @@ function PolymerValues({ chains, decimalPlaces }: Readonly<Props>) {
           decimalPlaces={decimalPlaces}
         />
       ))}
+      {chains.length > 0 && ionsLeftOut.length > 0 && (
+        <div className={classes.chain}>
+          <span>{t(`${PREFIX}.notCounted`)}:</span>
+          <span data-testid="ions-left-out">{ionsLeftOut.join(', ')}</span>
+        </div>
+      )}
     </>
   );
 }

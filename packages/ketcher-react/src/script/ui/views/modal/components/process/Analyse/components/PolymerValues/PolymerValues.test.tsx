@@ -37,4 +37,20 @@ describe('PolymerValues', () => {
     render(<PolymerValues chains={[{ ...chain, units }]} decimalPlaces={0} />);
     expect(getValue('chain-weight')).toBe('926');
   });
+
+  it('names ions that are not counted', () => {
+    const { rerender } = render(
+      <PolymerValues
+        chains={[chain]}
+        ionsLeftOut={['Na+', 'Cl-']}
+        decimalPlaces={1}
+      />,
+    );
+    expect(screen.getByTestId('ions-left-out').textContent).toBe('Na+, Cl-');
+    // Without a polymer all is counted.
+    rerender(
+      <PolymerValues chains={[]} ionsLeftOut={['Na+']} decimalPlaces={1} />,
+    );
+    expect(screen.queryByTestId('ions-left-out')).toBeNull();
+  });
 });

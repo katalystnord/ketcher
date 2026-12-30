@@ -7,6 +7,7 @@ import {
   fromSgroupAtomsChange,
   getBracketShape,
   getDistanceToBracket,
+  getKeptIons,
   getUnitBetweenBonds,
   getUnitBrackets,
   type Struct,
@@ -115,6 +116,7 @@ export class BracketDrag {
   // The bond of the other bracket, and its atom in the unit
   private readonly fixedBondId: number | null;
   private readonly insideId: number | undefined;
+  private readonly startAtoms: number[];
   private readonly units = new Map<number, number[] | null>();
   private bondId: number;
   private action: Action | null = null;
@@ -132,6 +134,7 @@ export class BracketDrag {
     );
     this.fixedBondId = fixed?.bondId ?? null;
     this.insideId = fixed?.insideId;
+    this.startAtoms = [...(sgroup?.atoms ?? [])];
   }
 
   private get struct() {
@@ -221,6 +224,10 @@ export class BracketDrag {
         overlapsOthers(this.struct, this.bracket.sgroupId, atoms)
       ) {
         atoms = null;
+      }
+      if (atoms) {
+        const { struct, startAtoms } = this;
+        atoms = [...atoms, ...getKeptIons(struct, startAtoms, atoms)];
       }
       this.units.set(bondId, atoms);
     }

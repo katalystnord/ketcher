@@ -154,7 +154,8 @@
         "unit": "重复单元",
         "unitCount": "单元数",
         "chainWeight": "链分子量 (g/mol)",
-        "unknownWeight": "未知：部分原子没有质量"
+        "unknownWeight": "未知：部分原子没有质量",
+        "notCounted": "未计入"
       },
       "dialogTitle": "计算值",
       "chemicalFormula": "化学式",

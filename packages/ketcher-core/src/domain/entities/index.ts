@@ -32,6 +32,7 @@ export * from './sgroup';
 export * from './repeatingUnit';
 export * from './heldArrow';
 export * from './polymerChain';
+export * from './unitIons';
 export * from './sgroupForest';
 export * from './simpleObject';
 export * from './struct';

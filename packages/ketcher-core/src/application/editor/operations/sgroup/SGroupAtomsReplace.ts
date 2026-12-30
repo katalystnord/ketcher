@@ -12,8 +12,10 @@ export class SGroupAtomsReplace extends BaseOperation {
     private readonly sgroupId: number,
     private readonly atoms: readonly number[],
     private previousAtoms: readonly number[] = [],
+    // Undoing goes the other way around: what was last is then first.
+    priority = 0,
   ) {
-    super(OperationType.S_GROUP_ATOMS_REPLACE);
+    super(OperationType.S_GROUP_ATOMS_REPLACE, priority);
   }
 
   execute(restruct: ReStruct) {
@@ -45,6 +47,7 @@ export class SGroupAtomsReplace extends BaseOperation {
       this.sgroupId,
       this.previousAtoms,
       this.atoms,
+      -this.priority,
     );
   }
 }

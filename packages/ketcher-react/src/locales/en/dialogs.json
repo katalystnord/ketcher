@@ -154,7 +154,8 @@
         "unit": "Repeating unit",
         "unitCount": "Number of units",
         "chainWeight": "Chain weight (g/mol)",
-        "unknownWeight": "unknown: some atoms have no weight"
+        "unknownWeight": "unknown: some atoms have no weight",
+        "notCounted": "Not counted"
       },
       "dialogTitle": "Calculated Values",
       "chemicalFormula": "Chemical Formula",

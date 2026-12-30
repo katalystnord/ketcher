@@ -15,7 +15,11 @@
  ***************************************************************************/
 
 import { FormulaInput, FrozenInput, PolymerValues } from './components';
-import { getPolymerChains, type PolymerChain } from 'ketcher-core';
+import {
+  getIonsLeftOut,
+  getPolymerChains,
+  type PolymerChain,
+} from 'ketcher-core';
 
 import { type ReactElement, useEffect, useMemo, useState } from 'react';
 import type { Action } from 'redux';
@@ -54,7 +58,7 @@ interface AnalyseDialogProps extends DialogParams {
   values: AnalyseValues | null;
   round: RoundSettings;
   loading: boolean;
-  getChains: () => PolymerChain[];
+  getChains: () => { chains: PolymerChain[]; ionsLeftOut: string[] };
 }
 
 interface AnalyseDialogCallProps {
@@ -176,7 +180,7 @@ function AnalyseDialog({
     [t],
   );
   // What is drawn does not change while the dialog is open.
-  const [polymerChains] = useState(getChains);
+  const [{ chains, ionsLeftOut }] = useState(getChains);
 
   return (
     <Dialog
@@ -220,7 +224,8 @@ function AnalyseDialog({
         ))}
       </ul>
       <PolymerValues
-        chains={polymerChains}
+        chains={chains}
+        ionsLeftOut={ionsLeftOut}
         decimalPlaces={Number(round.roundWeight)}
       />
     </Dialog>
@@ -232,10 +237,14 @@ const mapStateToProps = (state: StoreState) => ({
   loading: state.options.analyse.loading,
   getChains: () => {
     const { editor } = state;
-    return getPolymerChains(
-      editor.struct(),
-      editor.selection() ? editor.explicitSelected().atoms : undefined,
-    );
+    const struct = editor.struct();
+    const selected = editor.selection()
+      ? editor.explicitSelected().atoms
+      : undefined;
+    return {
+      chains: getPolymerChains(struct, selected),
+      ionsLeftOut: getIonsLeftOut(struct, selected),
+    };
   },
   round: {
     roundWeight: state.options.analyse.roundWeight,
